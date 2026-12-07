@@ -354,3 +354,25 @@ impl<T: Indicator + ?Sized> Indicator for Box<T> {
         (**self).alerts()
     }
 }
+
+#[cfg(test)]
+mod threshold_strength_tests {
+    use super::threshold_strength;
+
+    /// Hand-derived: strength = excess / scale clamped to 0..=1; without a scale the strength is
+    /// 1 when the threshold was exceeded and 0 when it was only reached.
+    #[test]
+    fn strength_is_the_clamped_ratio_with_a_defined_edge_at_zero_scale() {
+        assert_eq!(threshold_strength(5.0, 20.0), 0.25);
+        assert_eq!(threshold_strength(10.0, 40.0), 0.25);
+        assert_eq!(threshold_strength(20.0, 20.0), 1.0);
+        assert_eq!(threshold_strength(30.0, 20.0), 1.0); // beyond one scale: clamped
+        assert_eq!(threshold_strength(0.0, 20.0), 0.0); // only reached
+        assert_eq!(threshold_strength(-3.0, 20.0), 0.0); // not reached: clamped
+
+        assert_eq!(threshold_strength(0.5, 0.0), 1.0); // exceeded without a scale
+        assert_eq!(threshold_strength(1e-300, 0.0), 1.0);
+        assert_eq!(threshold_strength(0.0, 0.0), 0.0); // 0 / 0 is not NaN
+        assert_eq!(threshold_strength(-0.5, 0.0), 0.0);
+    }
+}

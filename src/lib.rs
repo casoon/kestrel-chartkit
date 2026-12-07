@@ -5,13 +5,11 @@
 //! remain public for advanced composition; the crate is pre-1.0 and does not yet promise API
 //! stability for those lower-level modules.
 
-/// Version dieser Rechenbibliothek, zur Laufzeit lesbar.
+/// Version of this calculation library, readable at run time.
 ///
-/// Eine Auswertung ist nur dann wiederholbar, wenn festgehalten ist, womit
-/// gerechnet wurde. Zwei Ergebnisse mit gleichen Parametern, aber
-/// verschiedener Version sind nicht vergleichbar — und ohne diese Konstante
-/// kann ein Konsument die Version nicht mitschreiben, weil Cargo sie zur
-/// Laufzeit nicht herausgibt.
+/// An analysis is only repeatable if it records what it was computed with: two results with the
+/// same parameters but different versions are not comparable, and without this constant a
+/// consumer cannot record the version because Cargo does not expose it at run time.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Provider-neutral data-feed and notification integration contracts (traits), plus
@@ -146,8 +144,6 @@ pub use indicator::cvd_intrabar::{
 pub use indicator::other_input::{
     build_intrabar_checked, build_transform_checked, input_of, BarTransform, IntrabarIndicator,
 };
-#[allow(deprecated)]
-pub use indicator::pair::pair_catalog;
 pub use indicator::pair::{
     build_pair_checked, input_series, run_pair_batch, PairIndicator, WithReference,
 };

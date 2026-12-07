@@ -261,6 +261,53 @@ pub struct IndicatorFacts {
     pub data: DataRequirements,
     /// What the two series of a two-series entry must have in common; none for every other kind.
     pub pair: PairRequirements,
+    /// The `extra` keys of the output. Empty means "not declared yet", not "there are none":
+    /// `tests/output_extras_invariants.rs` lists the entries that emit keys without declaring them.
+    pub extras: &'static [OutputField],
+}
+
+/// When an `extra` key is part of an output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutputPresence {
+    /// On every output, from the first one the indicator emits.
+    FromFirstOutput,
+    /// Only on some outputs: after a further warmup, or when an event or a state holds.
+    Conditional,
+}
+
+/// One key of [`IndicatorOutput::extra`](super::IndicatorOutput::extra): what it holds, in which
+/// unit, and when it is present. Declared in the entry's [`IndicatorFacts`]; a test runs the
+/// entry over several series and fails when it emits a key that is not declared, or leaves out a
+/// key declared [`OutputPresence::FromFirstOutput`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OutputField {
+    pub key: &'static str,
+    pub unit: IndicatorUnit,
+    pub presence: OutputPresence,
+    /// What the key holds, for a consumer that shows it.
+    pub meaning: &'static str,
+}
+
+impl OutputField {
+    /// A key present on every output.
+    pub const fn always(key: &'static str, unit: IndicatorUnit, meaning: &'static str) -> Self {
+        Self {
+            key,
+            unit,
+            presence: OutputPresence::FromFirstOutput,
+            meaning,
+        }
+    }
+
+    /// A key present only on some outputs.
+    pub const fn sometimes(key: &'static str, unit: IndicatorUnit, meaning: &'static str) -> Self {
+        Self {
+            key,
+            unit,
+            presence: OutputPresence::Conditional,
+            meaning,
+        }
+    }
 }
 
 const NO_DATA_REQUIREMENTS: DataRequirements = DataRequirements {
@@ -284,7 +331,14 @@ impl IndicatorFacts {
                 same_price_adjustment: false,
                 same_session: false,
             },
+            extras: &[],
         }
+    }
+
+    /// Declares the `extra` keys of the output, see [`OutputField`].
+    pub const fn extras(mut self, extras: &'static [OutputField]) -> Self {
+        self.extras = extras;
+        self
     }
 
     /// A price level on the scale of the bars.
@@ -848,9 +902,20 @@ impl<'a> Queued<'a> {
     }
 }
 
-/// The scalar form of a numeric parameter; values without one (enum, text …) are a type error.
+/// The scalar form of a numeric parameter; values without one (enum, text …) are a type error,
+/// and an integer `f64` cannot hold exactly is an invalid value rather than a silently rounded one.
 fn scalar(name: &str, value: &ParamValue) -> Result<f64, RegistryError> {
-    value.as_f64().ok_or_else(|| unsupported(name, value))
+    match (value.as_f64(), value) {
+        (Some(v), _) => Ok(v),
+        (None, ParamValue::Int(v) | ParamValue::Timestamp(v)) => {
+            Err(RegistryError::InvalidParameter {
+                parameter: name.to_string(),
+                value: *v as f64,
+                reason: format!("integer {v} is not exactly representable as f64 (beyond ±2^53)"),
+            })
+        }
+        (None, other) => Err(unsupported(name, other)),
+    }
 }
 
 fn unsupported(name: &str, value: &ParamValue) -> RegistryError {

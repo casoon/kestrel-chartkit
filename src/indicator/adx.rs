@@ -245,7 +245,24 @@ pub const ADX_DEFINITION: super::definition::IndicatorDefinition =
         checks: &[],
         facts: super::definition::IndicatorFacts::ratio()
             .bounded(0.0, 100.0)
-            .range_dependent(),
+            .range_dependent()
+            .extras(&[
+                super::definition::OutputField::always(
+                    "signal",
+                    super::unit::IndicatorUnit::Ratio,
+                    "the ADX line",
+                ),
+                super::definition::OutputField::always(
+                    "di_plus",
+                    super::unit::IndicatorUnit::Ratio,
+                    "+DI",
+                ),
+                super::definition::OutputField::always(
+                    "di_minus",
+                    super::unit::IndicatorUnit::Ratio,
+                    "-DI",
+                ),
+            ]),
         verification: super::definition::Verification::Verified,
         build: |p| {
             Ok(Box::new(Adx::new(

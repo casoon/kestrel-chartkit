@@ -1698,15 +1698,15 @@ persistent_volume_profile_small_param_bin_width=0.5
 101.27 102.6 101.2 102.42 2300.0 101.25 0.3
 102.42 103.23 102.17 103.12 600.0 101.25 -
 103.12 103.54 101.73 101.87 1100.0 101.25 -
-101.87 103.62 101.65 103.31 600.0 102.25 0.3
+101.87 103.62 101.65 103.31 600.0 102.25 0.3|0.3
 103.31 104.89 103.17 104.57 2200.0 103.25 0.3
 104.57 104.67 103.55 103.61 1700.0 103.75 -
 103.61 104.07 103.4 103.7 500.0 103.75 -
-103.7 104.11 102.63 102.82 2100.0 103.75 0.3
+103.7 104.11 102.63 102.82 2100.0 103.75 0.3|0.3
 102.82 103.19 102.32 102.69 1600.0 103.75 -
 102.69 102.79 102.28 102.73 700.0 102.75 0.3
 102.73 103.04 101.96 102.26 1100.0 102.75 -
-102.26 102.59 100.52 100.82 1000.0 102.25 0.3
+102.26 102.59 100.52 100.82 1000.0 102.25 0.3|0.3
 100.82 101.22 99.34 99.4 1200.0 102.25 -
 
 # Money flow profile with the catalog defaults (200, 25, 0.70), window rolling
@@ -3932,3 +3932,51 @@ true_range_money_flow_high_level_param_period=5.0
 99999995.4 99999996.14 99999994.99 99999995.43 1300.0 0.010265960901504933 - -
 99999995.43 99999996.06 99999994.98 99999995.91 600.0 0.08010954119257564 - -
 99999995.91 99999996.46 99999995.18 99999995.44 500.0 0.01763321640776904 - -
+
+# Extended profile (5, 10): the profile, delta profile and node zones of every window
+extended_volume_profile_artifacts_5_10_tolerance=1e-09
+extended_volume_profile_artifacts_5_10_bars=17.0
+extended_volume_profile_artifacts_5_10_param_lookback=5.0
+extended_volume_profile_artifacts_5_10_param_num_bins=10.0
+@extended_volume_profile_artifacts_5_10 open high low close volume value artifacts
+100.0 100.85 98.72 99.14 2300.0 - -
+99.14 99.65 98.93 99.3 800.0 - -
+99.3 100.03 98.85 99.28 2400.0 - -
+99.28 99.47 98.68 99.19 1200.0 - -
+99.19 100.39 98.43 99.95 1300.0 99.035 profile:volume_profile@bins=10.0,poc=99.035,vah=99.882,val=98.67200000000001,from=900.0,to=4500.0|profile:delta_profile@bins=10.0,poc=99.035,vah=99.882,val=98.67200000000001,from=900.0,to=4500.0|zone:lvn_zone@top=98.67200000000001,bottom=98.43,strength=0.018055555555555557,touches=0.0,from=900.0,to=4500.0|zone:hvn_zone@top=99.64,bottom=98.914,strength=0.4875,touches=0.0,from=900.0,to=4500.0|zone:lvn_zone@top=100.85,bottom=100.124,strength=0.13194444444444445,touches=0.0,from=900.0,to=4500.0
+99.95 100.62 99.51 100.39 1000.0 99.41550000000001 profile:volume_profile@bins=10.0,poc=99.41550000000001,vah=99.744,val=98.649,from=1800.0,to=5400.0|profile:delta_profile@bins=10.0,poc=99.41550000000001,vah=99.744,val=98.649,from=1800.0,to=5400.0|zone:lvn_zone@top=98.649,bottom=98.43,strength=0.021558872305140964,touches=0.0,from=1800.0,to=5400.0|zone:hvn_zone@top=99.525,bottom=99.30600000000001,strength=0.1722340677564558,touches=0.0,from=1800.0,to=5400.0|zone:lvn_zone@top=100.62,bottom=100.182,strength=0.07131011608623548,touches=0.0,from=1800.0,to=5400.0
+100.39 100.8 99.03 99.47 700.0 99.4965 profile:volume_profile@bins=10.0,poc=99.4965,vah=100.089,val=98.667,from=2700.0,to=6300.0|profile:delta_profile@bins=10.0,poc=99.4965,vah=100.089,val=98.667,from=2700.0,to=6300.0|zone:lvn_zone@top=98.667,bottom=98.43,strength=0.021885521885521887,touches=0.0,from=2700.0,to=6300.0|zone:hvn_zone@top=99.61500000000001,bottom=99.378,strength=0.16645622895622894,touches=0.0,from=2700.0,to=6300.0|zone:lvn_zone@top=100.8,bottom=100.563,strength=0.03851010101010101,touches=0.0,from=2700.0,to=6300.0
+99.47 99.75 98.53 99.03 1200.0 99.4965 profile:volume_profile@bins=10.0,poc=99.4965,vah=100.089,val=98.667,from=3600.0,to=7200.0|profile:delta_profile@bins=10.0,poc=99.4965,vah=100.089,val=98.667,from=3600.0,to=7200.0|zone:hvn_zone@top=99.61500000000001,bottom=99.378,strength=0.16640946502057613,touches=0.0,from=3600.0,to=7200.0|zone:lvn_zone@top=100.8,bottom=100.563,strength=0.0470679012345679,touches=0.0,from=3600.0,to=7200.0
+99.03 100.45 98.77 99.79 1600.0 99.4965 profile:volume_profile@bins=10.0,poc=99.4965,vah=100.563,val=98.90400000000001,from=4500.0,to=8100.0|profile:delta_profile@bins=10.0,poc=99.4965,vah=100.563,val=98.90400000000001,from=4500.0,to=8100.0|zone:lvn_zone@top=100.8,bottom=100.563,strength=0.043821839080459765,touches=0.0,from=4500.0,to=8100.0
+99.79 100.39 98.72 99.49 600.0 99.5515 profile:volume_profile@bins=10.0,poc=99.5515,vah=100.346,val=98.984,from=5400.0,to=9000.0|profile:delta_profile@bins=10.0,poc=99.5515,vah=100.346,val=98.984,from=5400.0,to=9000.0|zone:lvn_zone@top=100.8,bottom=100.573,strength=0.04983660130718954,touches=0.0,from=5400.0,to=9000.0
+99.49 100.19 98.99 99.27 2100.0 99.0975 profile:volume_profile@bins=10.0,poc=99.0975,vah=100.346,val=98.984,from=6300.0,to=9900.0|profile:delta_profile@bins=10.0,poc=99.0975,vah=100.346,val=98.984,from=6300.0,to=9900.0|zone:lvn_zone@top=98.757,bottom=98.53,strength=0.043010752688172046,touches=0.0,from=6300.0,to=9900.0|zone:lvn_zone@top=100.8,bottom=100.573,strength=0.014112903225806451,touches=0.0,from=6300.0,to=9900.0
+99.27 99.4 98.28 98.5 1400.0 99.0395 profile:volume_profile@bins=10.0,poc=99.0395,vah=100.016,val=98.714,from=7200.0,to=10800.0|profile:delta_profile@bins=10.0,poc=99.0395,vah=100.016,val=98.714,from=7200.0,to=10800.0|zone:lvn_zone@top=98.497,bottom=98.28,strength=0.03381642512077295,touches=0.0,from=7200.0,to=10800.0|zone:hvn_zone@top=99.58200000000001,bottom=98.931,strength=0.4601449275362319,touches=0.0,from=7200.0,to=10800.0|zone:lvn_zone@top=100.45,bottom=100.233,strength=0.03985507246376811,touches=0.0,from=7200.0,to=10800.0
+98.5 98.61 97.43 97.54 1000.0 99.09100000000001 profile:volume_profile@bins=10.0,poc=99.09100000000001,vah=100.45,val=98.638,from=8100.0,to=11700.0|profile:delta_profile@bins=10.0,poc=99.09100000000001,vah=100.45,val=98.638,from=8100.0,to=11700.0|zone:lvn_zone@top=98.034,bottom=97.43,strength=0.07462686567164178,touches=0.0,from=8100.0,to=11700.0|zone:hvn_zone@top=99.54400000000001,bottom=98.94,strength=0.318407960199005,touches=0.0,from=8100.0,to=11700.0
+97.54 98.38 97.24 98.09 800.0 98.9725 profile:volume_profile@bins=10.0,poc=98.9725,vah=100.075,val=98.185,from=9000.0,to=12600.0|profile:delta_profile@bins=10.0,poc=98.9725,vah=100.075,val=98.185,from=9000.0,to=12600.0
+98.0 98.0 98.0 98.0 0.0 98.8625 profile:volume_profile@bins=10.0,poc=98.8625,vah=100.19,val=98.125,from=9900.0,to=13500.0|profile:delta_profile@bins=10.0,poc=98.8625,vah=100.19,val=98.125,from=9900.0,to=13500.0
+98.0 98.0 98.0 98.0 0.0 98.212 profile:volume_profile@bins=10.0,poc=98.212,vah=98.75200000000001,val=97.24,from=10800.0,to=14400.0|profile:delta_profile@bins=10.0,poc=98.212,vah=98.75200000000001,val=97.24,from=10800.0,to=14400.0|zone:hvn_zone@top=98.536,bottom=98.104,strength=0.31845238095238093,touches=0.0,from=10800.0,to=14400.0
+98.0 98.0 98.0 98.0 0.0 97.4455 profile:volume_profile@bins=10.0,poc=97.4455,vah=98.336,val=97.377,from=11700.0,to=15300.0|profile:delta_profile@bins=10.0,poc=97.4455,vah=98.336,val=97.377,from=11700.0,to=15300.0|zone:lvn_zone@top=97.377,bottom=97.24,strength=0.04938271604938271,touches=0.0,from=11700.0,to=15300.0
+
+# Extended profile (8, 6): the profile, delta profile and node zones of every window
+extended_volume_profile_artifacts_8_6_tolerance=1e-09
+extended_volume_profile_artifacts_8_6_bars=17.0
+extended_volume_profile_artifacts_8_6_param_lookback=8.0
+extended_volume_profile_artifacts_8_6_param_num_bins=6.0
+@extended_volume_profile_artifacts_8_6 open high low close volume value artifacts
+100.0 100.85 98.72 99.14 2300.0 - -
+99.14 99.65 98.93 99.3 800.0 - -
+99.3 100.03 98.85 99.28 2400.0 - -
+99.28 99.47 98.68 99.19 1200.0 - -
+99.19 100.39 98.43 99.95 1300.0 - -
+99.95 100.62 99.51 100.39 1000.0 - -
+100.39 100.8 99.03 99.47 700.0 - -
+99.47 99.75 98.53 99.03 1200.0 99.43833333333333 profile:volume_profile@bins=6.0,poc=99.43833333333333,vah=100.04333333333334,val=98.83333333333334,from=900.0,to=7200.0|profile:delta_profile@bins=6.0,poc=99.43833333333333,vah=100.04333333333334,val=98.83333333333334,from=900.0,to=7200.0|zone:hvn_zone@top=99.64,bottom=99.23666666666666,strength=0.25688073394495414,touches=0.0,from=900.0,to=7200.0|zone:lvn_zone@top=100.85,bottom=100.44666666666666,strength=0.0709480122324159,touches=0.0,from=900.0,to=7200.0
+99.03 100.45 98.77 99.79 1600.0 99.4175 profile:volume_profile@bins=6.0,poc=99.4175,vah=100.405,val=98.825,from=1800.0,to=8100.0|profile:delta_profile@bins=6.0,poc=99.4175,vah=100.405,val=98.825,from=1800.0,to=8100.0|zone:lvn_zone@top=100.8,bottom=100.405,strength=0.06437908496732027,touches=0.0,from=1800.0,to=8100.0
+99.79 100.39 98.72 99.49 600.0 99.4175 profile:volume_profile@bins=6.0,poc=99.4175,vah=100.405,val=98.825,from=2700.0,to=9000.0|profile:delta_profile@bins=6.0,poc=99.4175,vah=100.405,val=98.825,from=2700.0,to=9000.0|zone:lvn_zone@top=100.8,bottom=100.405,strength=0.06566666666666668,touches=0.0,from=2700.0,to=9000.0
+99.49 100.19 98.99 99.27 2100.0 99.4175 profile:volume_profile@bins=6.0,poc=99.4175,vah=100.405,val=98.825,from=3600.0,to=9900.0|profile:delta_profile@bins=6.0,poc=99.4175,vah=100.405,val=98.825,from=3600.0,to=9900.0|zone:lvn_zone@top=100.8,bottom=100.405,strength=0.06769759450171822,touches=0.0,from=3600.0,to=9900.0
+99.27 99.4 98.28 98.5 1400.0 99.33 profile:volume_profile@bins=6.0,poc=99.33,vah=100.38,val=98.7,from=4500.0,to=10800.0|profile:delta_profile@bins=6.0,poc=99.33,vah=100.38,val=98.7,from=4500.0,to=10800.0
+98.5 98.61 97.43 97.54 1000.0 98.83416666666668 profile:volume_profile@bins=6.0,poc=98.83416666666668,vah=100.23833333333333,val=98.55333333333334,from=5400.0,to=11700.0|profile:delta_profile@bins=6.0,poc=98.83416666666668,vah=100.23833333333333,val=98.55333333333334,from=5400.0,to=11700.0|zone:lvn_zone@top=97.99166666666667,bottom=97.43,strength=0.03472222222222222,touches=0.0,from=5400.0,to=11700.0|zone:hvn_zone@top=99.67666666666666,bottom=98.55333333333334,strength=0.5260416666666666,touches=0.0,from=5400.0,to=11700.0
+97.54 98.38 97.24 98.09 800.0 98.72333333333333 profile:volume_profile@bins=6.0,poc=98.72333333333333,vah=100.20666666666666,val=98.42666666666666,from=6300.0,to=12600.0|profile:delta_profile@bins=6.0,poc=98.72333333333333,vah=100.20666666666666,val=98.42666666666666,from=6300.0,to=12600.0|zone:lvn_zone@top=97.83333333333333,bottom=97.24,strength=0.07801418439716311,touches=0.0,from=6300.0,to=12600.0|zone:hvn_zone@top=99.61333333333333,bottom=98.42666666666666,strength=0.5106382978723404,touches=0.0,from=6300.0,to=12600.0|zone:lvn_zone@top=100.8,bottom=100.20666666666666,strength=0.08333333333333334,touches=0.0,from=6300.0,to=12600.0
+98.0 98.0 98.0 98.0 0.0 99.1125 profile:volume_profile@bins=6.0,poc=99.1125,vah=100.45,val=98.31,from=7200.0,to=13500.0|profile:delta_profile@bins=6.0,poc=99.1125,vah=100.45,val=98.31,from=7200.0,to=13500.0|zone:lvn_zone@top=97.77499999999999,bottom=97.24,strength=0.06896551724137931,touches=0.0,from=7200.0,to=13500.0
+98.0 98.0 98.0 98.0 0.0 99.1125 profile:volume_profile@bins=6.0,poc=99.1125,vah=100.45,val=98.31,from=8100.0,to=14400.0|profile:delta_profile@bins=6.0,poc=99.1125,vah=100.45,val=98.31,from=8100.0,to=14400.0|zone:lvn_zone@top=97.77499999999999,bottom=97.24,strength=0.08,touches=0.0,from=8100.0,to=14400.0
+98.0 98.0 98.0 98.0 0.0 99.0775 profile:volume_profile@bins=6.0,poc=99.0775,vah=99.865,val=97.765,from=9000.0,to=15300.0|profile:delta_profile@bins=6.0,poc=99.0775,vah=99.865,val=97.765,from=9000.0,to=15300.0

@@ -9,9 +9,26 @@ This file starts after 0.34.0; earlier releases are recorded by their git tags.
 
 ## [Unreleased]
 
+### Breaking
+
+- **Removed:** the five items deprecated since 0.43: `classify_trend_regime` (use `vote_regime`), `indicator::elliott::rule_catalog` (use `elliott_rule_catalog`), `pair_catalog` (use `catalog_of(IndicatorInput::Pair)`), `WilderAtr` and `wilder_atr_series` (use the catalog indicator `atr`; `extra["raw"]` is the price distance).
+- **Evaluation:** `PriceStats` has a new public field `present_count`, so `PriceStats::merge` divides by the present values like `PriceStats::compute` and gives the same mean over combined values that contain `None`. Code that builds a `PriceStats` by struct literal must set it.
+- **Errors:** the error enums and `ApplicabilityReason` and `Artifact` are `#[non_exhaustive]`; a `match` on them needs a wildcard arm. Details: [Stability](https://casoon.github.io/kestrel-chartkit/docs/reference/stability/).
+
+### Added
+
+- **Registry:** `IndicatorFacts::extras` declares the `extra` keys of an entry (`OutputField`: key, unit, presence, meaning) and `registry::output_extras(name)` reads them. MACD, Bollinger, Envelope, RSI, ADX, DMI, Aroon, ATR, Vortex, Alligator, Chandelier Exit and Parabolic SAR declare theirs; a test runs every entry and fails on an undeclared key or a missing one, and lists the entries still to declare. Details: [Indicators](https://casoon.github.io/kestrel-chartkit/docs/guides/indicators/).
+- **Events:** `AlertEvent::with_source` and `source` label the indicator instance an event came from, so `AlertDeduplicator` keeps RSI 14 and RSI 21 alerts of the same kind, phase and bar apart. An event without a source keeps its previous `event_id`. Details: [Structure and events](https://casoon.github.io/kestrel-chartkit/docs/guides/structure-and-events/).
+
 ### Changed
 
+- **Parameters:** `ParamValue::as_f64` returns `None` for an `Int` or `Timestamp` that `f64` cannot hold exactly (beyond ±2^53), as its documentation always promised. The registry reports such a numeric parameter as `InvalidParameter` instead of rounding it silently; `2^53 + 2` is still accepted.
 - **Pages:** the project site uses the current shared theme (0.23.2).
+- **Contributors:** CI builds with the declared MSRV and reports API changes with `cargo-semver-checks`; contract tests keep several alerts of one kind on a bar, can fix `signal` and `artifacts`, and cover zero-threshold alert strengths and explicit price sources of CCI and WaveTrend; `.serena/` is excluded from the package.
+
+### Fixed
+
+- **Order blocks:** `OrderBlockEngine` no longer keeps an unused ATR history that grew with every bar.
 
 
 ## [0.53.0] - 2026-11-23

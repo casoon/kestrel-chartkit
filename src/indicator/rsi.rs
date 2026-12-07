@@ -473,7 +473,11 @@ pub const RSI_DEFINITION: super::definition::IndicatorDefinition = super::defini
             lower: "oversold",
             upper: "overbought",
         }],
-    facts: super::definition::IndicatorFacts::ratio().bounded(0.0, 100.0),
+    facts: super::definition::IndicatorFacts::ratio().bounded(0.0, 100.0).extras(&[
+            super::definition::OutputField::always("raw", super::unit::IndicatorUnit::Ratio, "unsmoothed RSI before the avg_len smoothing"),
+            super::definition::OutputField::always("signal", super::unit::IndicatorUnit::Ratio, "EMA of the RSI line"),
+            super::definition::OutputField::sometimes("ctx", super::unit::IndicatorUnit::Ratio, "the same line over ctx_len changes, present once that many changes exist"),
+        ]),
     verification: super::definition::Verification::Verified,
     build: |p| {
         let smoothing = match p.choice("smoothing") {

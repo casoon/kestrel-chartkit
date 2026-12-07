@@ -111,6 +111,7 @@ pub struct StressedPortfolioResult {
 
 /// Error type for stress operations and path simulations.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum StressError {
     InvalidInput(&'static str),
     Portfolio(crate::portfolio::PortfolioError),

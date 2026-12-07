@@ -9,7 +9,8 @@ such as [chartlet](https://casoon.github.io/chartlet/) (static) or
 **Website and documentation:** [casoon.github.io/kestrel-chartkit](https://casoon.github.io/kestrel-chartkit/)
 
 The crate is at **0.53**, pre-1.0. Root-level re-exports are the preferred consumer API;
-lower-level modules remain public for advanced composition but may change before 1.0. Breaking
+lower-level modules remain public for advanced composition but may change before 1.0 (see
+[Stability](https://casoon.github.io/kestrel-chartkit/docs/reference/stability/)). Breaking
 changes are marked with `!` in the commit subject and raise the minor version. The crate is under
 active development: names, parameters and outputs can still change fundamentally between versions.
 

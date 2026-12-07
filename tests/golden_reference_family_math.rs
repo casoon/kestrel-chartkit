@@ -104,6 +104,22 @@ fn price_stats_null_and_merge_golden() {
     assert_eq!(PriceStats::compute([]).closed_count, 0);
 }
 #[test]
+fn price_stats_merge_matches_compute_over_the_combined_values_with_none() {
+    // Hand-derived: present values 10, -2, 6 sum to 14 over 3 present of 5 closed.
+    let merged = PriceStats::merge([
+        PriceStats::compute([Some(10.), None, Some(-2.)]),
+        PriceStats::compute([None, Some(6.)]),
+    ]);
+    let combined = PriceStats::compute([Some(10.), None, Some(-2.), None, Some(6.)]);
+    assert_eq!((merged.closed_count, merged.present_count), (5, 3));
+    assert_eq!(merged.wins, 2);
+    near(merged.total_pnl, 14.);
+    near(merged.avg_pnl, 14. / 3.);
+    near(merged.win_rate, 2. / 5.);
+    assert_eq!(merged.present_count, combined.present_count);
+    near(merged.avg_pnl, combined.avg_pnl);
+}
+#[test]
 fn forward_outcome_long_short_and_horizon() {
     let bars = [
         PriceObservation {

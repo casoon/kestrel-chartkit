@@ -109,17 +109,6 @@ pub fn pair_definition(name: &str) -> Option<&'static PairIndicatorDefinition> {
     pair_definitions().find(|d| d.name == lower || d.aliases.contains(&lower.as_str()))
 }
 
-/// Every indicator that needs two bar series, each buildable with [`build_pair_checked`]: the
-/// entries of [`catalog`](super::registry::catalog) whose input is
-/// [`IndicatorInput::Pair`], from the same definitions.
-#[deprecated(
-    since = "0.43.0",
-    note = "use `catalog_of(IndicatorInput::Pair)`; the pair indicators are entries of `catalog()`"
-)]
-pub fn pair_catalog() -> Vec<IndicatorCatalogEntry> {
-    super::registry::catalog_of(IndicatorInput::Pair)
-}
-
 /// How many bar series the entry `name` of [`catalog`](super::registry::catalog) reads: `2` for
 /// a pair entry (build it with [`build_pair_checked`]), `1` for every other kind, `None` for an
 /// unknown name. Aliases count like the name they stand for.
@@ -314,12 +303,6 @@ mod tests {
             Err(RegistryError::UnknownIndicator(_))
         ));
         assert_eq!(input_series("no_such_indicator"), None);
-    }
-
-    #[test]
-    #[allow(deprecated)]
-    fn test_pair_catalog_is_the_pair_filter_of_the_catalog() {
-        assert_eq!(pair_catalog(), catalog_of(IndicatorInput::Pair));
     }
 
     #[test]

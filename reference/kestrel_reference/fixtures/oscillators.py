@@ -274,6 +274,55 @@ def _wavetrend(bars, n1, n2):
     return wt1[-1], sum(wt1[-4:]) / 4.0
 
 
+# Bars whose open, close and typical price (hlc3) are three clearly different series, so a wrong
+# price source cannot hide: the close sits away from the open and from mid-range, the wicks differ
+# from bar to bar. Built by this formula and carried in the fixture as srcbar<i>_<field>.
+SRC_CLOSES = [100.0, 101.5, 100.8, 102.9, 104.1, 103.2, 105.6, 104.8, 106.4, 107.9, 106.7, 108.3,
+              109.6, 108.1, 110.2, 111.4]
+SRC_OPEN_OFFSET = [-0.7, 0.9, -0.4]    # open = close + offset, by i mod 3
+SRC_WICK_UP = [0.3, 1.1, 0.6]
+SRC_WICK_DOWN = [0.8, 0.2, 1.0]
+
+
+def _src_bars():
+    bars = []
+    for i, c in enumerate(SRC_CLOSES):
+        o = c + SRC_OPEN_OFFSET[i % 3]
+        bars.append((o, max(o, c) + SRC_WICK_UP[i % 3], min(o, c) - SRC_WICK_DOWN[i % 3], c))
+    return bars
+
+
+def _scalar_bars(prices):
+    """A price series as bars with every field equal to the price: what the indicators see through
+    an explicit `source`, and what their typical price (h + l + c) / 3 then is."""
+    return [(p, p, p, p, 1000.0) for p in prices]
+
+
+def _source_prices():
+    bars = _src_bars()
+    return {"close": [b[3] for b in bars], "open": [b[0] for b in bars],
+            "hlc3": [(b[1] + b[2] + b[3]) / 3.0 for b in bars]}
+
+
+def _derive_sources(keys):
+    for i, (o, h, l, c) in enumerate(_src_bars(), start=1):
+        keys.update({f"srcbar{i}_open": o, f"srcbar{i}_high": h, f"srcbar{i}_low": l,
+                     f"srcbar{i}_close": c})
+    last = {}
+    for name, prices in _source_prices().items():
+        scalar = _scalar_bars(prices)
+        keys[f"src_cci5_{name}_last"] = ema_first_sample(_cci_raw(scalar, 5), 3)[-1]
+        last[name] = _wavetrend(scalar, 3, 5)[0]
+        keys[f"src_wt3_5_{name}_wt1"] = last[name]
+        keys[f"src_wt3_5_{name}_wt2"] = _wavetrend(scalar, 3, 5)[1]
+    # The three readings must differ well beyond the comparison tolerance.
+    for a in ("close", "open", "hlc3"):
+        for b in ("close", "open", "hlc3"):
+            if a < b:
+                assert abs(keys[f"src_cci5_{a}_last"] - keys[f"src_cci5_{b}_last"]) > 1e-3, (a, b)
+                assert abs(last[a] - last[b]) > 1e-3, (a, b)
+
+
 def derive():
     keys = {}
     closes = [b[3] for b in OSC_BARS]
@@ -345,6 +394,7 @@ def derive():
     keys["rvi_line"], keys["rvi_signal"] = rvi[-1], signal[-1]
     keys["uo_last"] = _ultimate(OSC_BARS, 3, 5, 10)
     keys["wt1_last"], keys["wt2_last"] = _wavetrend(OSC_BARS, 3, 5)
+    _derive_sources(keys)
 
     keys["bop5_shaped_last"] = _clamp(
         sum((c - o) / max(h - l, 1e-8) for o, h, l, c, _ in SHAPED[-5:]) / 5.0, -1.0, 1.0)
@@ -471,6 +521,13 @@ SECTIONS = [
       "uo_last", "wt1_last", "wt2_last", "osc_tolerance"]),
     ("BOP, Chaikin and RVI where the formulas actually act",
      ["bop5_shaped_last", "chaikin_osc_shaped_last", "rvi_shaped_line", "rvi_shaped_signal"]),
+    ("explicit price sources of CCI and WaveTrend (plan 53): srcbar<i>_open/high/low/close are the "
+     "input bars (volume 1000); src_cci5_<source>_last is CCI(5, avg 3), src_wt3_5_<source>_wt1/_wt2 "
+     "WaveTrend(3, 5), each computed over that price series alone (close, open, hlc3 = (h + l + c) / 3, "
+     "the native reading of both indicators)",
+     [f"srcbar{i}_{f}" for i in range(1, 17) for f in ("open", "high", "low", "close")]
+     + [f"src_cci5_{n}_last" for n in ("close", "open", "hlc3")]
+     + [f"src_wt3_5_{n}_{w}" for n in ("close", "open", "hlc3") for w in ("wt1", "wt2")]),
     ("RSI smoothing modes",
      [f"rsi5_mixed_{m}_{f}" for m in ("wilder", "ema") for f in ("line", "signal", "ctx")]
      + ["rsi5_mixed_tolerance"]),

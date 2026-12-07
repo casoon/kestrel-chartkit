@@ -37,7 +37,8 @@ pub const COVERAGE: &[Coverage] = &[
     Coverage {
         indicator: "extended_volume_profile",
         values: Partial(
-            "value (POC) only; the profile, delta-profile and zone artifacts are not checked",
+            "value (POC) and the artifacts' labels, bin count, POC, value area, window bounds and \
+             node zones; the per-bin volumes and the delta values are not checked",
         ),
         alerts: Specified,
         configuration: Specified,
@@ -407,6 +408,18 @@ fn extended_volume_profile_defaults() {
         "extended_volume_profile",
         IndicatorUnit::Price,
     ));
+}
+
+/// Artifacts fixed per bar (plan 62): the profile and delta profile with POC and value area, and
+/// the merged high-/low-volume node zones, each bounded by the window.
+#[test]
+fn extended_volume_profile_artifacts() {
+    for name in [
+        "extended_volume_profile_artifacts_5_10",
+        "extended_volume_profile_artifacts_8_6",
+    ] {
+        assert_holds(&case(name, "extended_volume_profile", IndicatorUnit::Price));
+    }
 }
 
 #[test]

@@ -115,6 +115,15 @@ pub fn output_range(name: &str) -> OutputRange {
         .unwrap_or(OutputRange::Unbounded)
 }
 
+/// The declared `extra` keys of `name` (canonical name or alias), see
+/// [`OutputField`](super::definition::OutputField). Empty when none are declared (yet) or the
+/// entry has another input kind.
+pub fn output_extras(name: &str) -> &'static [super::definition::OutputField] {
+    super::definition::definition(name)
+        .map(|d| d.facts.extras)
+        .unwrap_or(&[])
+}
+
 /// Die Parameter von `name`, die eine Schwelle im Wertebereich der Ausgabe bezeichnen.
 ///
 /// Als Parameternamen statt als Zahlen: Die Schwelle folgt damit dem, was der Aufrufer eingestellt
@@ -157,6 +166,7 @@ impl IndicatorCatalogEntry {
 
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[non_exhaustive]
 pub enum RegistryError {
     UnknownIndicator(String),
     InvalidParameter {

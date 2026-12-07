@@ -126,6 +126,7 @@ pub struct OptionPricingResult {
 
 /// Errors originating from option pricing or volatility inversion.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum OptionError {
     InvalidInput(&'static str),
     PriceBelowIntrinsic,

@@ -664,6 +664,7 @@ pub struct BondPricingResult {
 
 /// Errors originating from finance or bond pricing calculations.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum FinanceError {
     InvalidInput(&'static str),
     SolverFailedToConverge,

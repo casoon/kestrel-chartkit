@@ -22,6 +22,7 @@ import statistics
 from fractions import Fraction
 
 from ..fixture import provenance, render_contract
+from .contract_pilot import add_alert
 from ..gap import expected_outputs as gap_outputs
 from ..point_and_figure import chart as pnf_chart
 from ..indicators import rsi_lines
@@ -648,7 +649,8 @@ POOL_ALERTS = {
 
 def liquidity_pools_case(pivot_len, tolerance_pct, bars):
     """Pools from `structure.liquidity_pools` (the documented rule); `value` = active pools.
-    Alerts per pool event, named by the direction it points to: a BSL stop hunt
+    One alert per pool event (two pools broken by one bar give two alerts of the kind), named by
+    the direction it points to: a BSL stop hunt
     `bear_pool_stop_hunt` (0.85), a BSL breakout `bull_pool_breakout` (0.7), a BSL reclaim
     `bear_pool_reclaim` (0.75); SSL mirrored (`bull_pool_stop_hunt`, `bear_pool_breakout`,
     `bull_pool_reclaim`). No extras."""
@@ -660,7 +662,7 @@ def liquidity_pools_case(pivot_len, tolerance_pct, bars):
         for index, kind, event, _ in events:
             if index == first + k:
                 name, strength = POOL_ALERTS[(kind, event)]
-                alerts[name] = strength
+                add_alert(alerts, name, strength)
         expected.append(((float(count), {}), alerts))
     return {"pivot_len": float(pivot_len), "tolerance_pct": tolerance_pct}, bars, expected
 

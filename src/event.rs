@@ -47,9 +47,10 @@ impl fmt::Display for EventPhase {
 /// An [`IndicatorAlert`] enriched with timestamp, instrument, timeframe, a stable event ID, and
 /// an explicit lifecycle phase, suitable for deduplication and cross-bar tracking.
 ///
-/// `instrument` and `timeframe` are private (with [`AlertEvent::instrument`]/
-/// [`AlertEvent::timeframe`] accessors) so that [`AlertEvent::with_instrument`]/
-/// [`AlertEvent::with_timeframe`] are the only way to change them, guaranteeing `event_id` is
+/// `instrument`, `timeframe` and `source` are private (with [`AlertEvent::instrument`]/
+/// [`AlertEvent::timeframe`]/[`AlertEvent::source`] accessors) so that
+/// [`AlertEvent::with_instrument`]/[`AlertEvent::with_timeframe`]/[`AlertEvent::with_source`]
+/// are the only way to change them, guaranteeing `event_id` is
 /// always recomputed from the complete, current identity context and can never go stale relative
 /// to it — regardless of the order those builders are called in.
 ///
@@ -66,6 +67,7 @@ pub struct AlertEvent {
     pub phase: EventPhase,
     instrument: Option<String>,
     timeframe: Option<Timeframe>,
+    source: Option<String>,
     pub event_id: String,
 }
 
@@ -81,21 +83,30 @@ fn encode_component(s: &str) -> String {
 /// missing instrument/timeframe is encoded as an explicit empty component (distinct from any
 /// non-empty value), so "no instrument" is a stable, singular identity rather than being
 /// indistinguishable from some in-band placeholder string.
+///
+/// A `source` (the consumer's stable name for the indicator instance that raised the alert) is
+/// appended as a sixth component. An event without one keeps the five-component form it always
+/// had, so IDs stored before `source` existed stay valid and cannot equal any sourced ID.
 fn compute_event_id(
     kind: &str,
     phase: EventPhase,
     timestamp: i64,
     instrument: Option<&str>,
     timeframe: Option<Timeframe>,
+    source: Option<&str>,
 ) -> String {
     let instrument_component = encode_component(instrument.unwrap_or(""));
     let timeframe_component =
         encode_component(&timeframe.map(|tf| tf.to_string()).unwrap_or_default());
     let kind_component = encode_component(kind);
     let phase_component = encode_component(&phase.to_string());
-    format!(
+    let base = format!(
         "{instrument_component}:{timeframe_component}:{kind_component}:{phase_component}:{timestamp}"
-    )
+    );
+    match source {
+        Some(source) => format!("{base}:{}", encode_component(source)),
+        None => base,
+    }
 }
 
 impl AlertEvent {
@@ -104,13 +115,14 @@ impl AlertEvent {
     /// [`AlertEvent::with_timeframe`]), so re-emitting the same logical event on the same bar
     /// always yields the same ID.
     pub fn new(alert: IndicatorAlert, timestamp: i64, phase: EventPhase) -> Self {
-        let event_id = compute_event_id(&alert.kind, phase, timestamp, None, None);
+        let event_id = compute_event_id(&alert.kind, phase, timestamp, None, None, None);
         Self {
             alert,
             timestamp,
             phase,
             instrument: None,
             timeframe: None,
+            source: None,
             event_id,
         }
     }
@@ -125,6 +137,7 @@ impl AlertEvent {
             self.timestamp,
             self.instrument.as_deref(),
             self.timeframe,
+            self.source.as_deref(),
         )
     }
 
@@ -134,6 +147,12 @@ impl AlertEvent {
 
     pub fn timeframe(&self) -> Option<Timeframe> {
         self.timeframe
+    }
+
+    /// The consumer-assigned identity of the indicator instance that raised the alert, if one
+    /// was attached with [`AlertEvent::with_source`].
+    pub fn source(&self) -> Option<&str> {
+        self.source.as_deref()
     }
 
     /// Attaches an instrument and recomputes `event_id` from the complete identity context, so
@@ -146,7 +165,25 @@ impl AlertEvent {
             self.timestamp,
             self.instrument.as_deref(),
             self.timeframe,
+            self.source.as_deref(),
         );
+        self
+    }
+
+    /// Attaches the identity of the indicator instance that raised the alert and recomputes
+    /// `event_id`, so two instances that raise the same alert kind on the same bar (RSI and MFI
+    /// both raise `bull_extreme`; two RSI with different lengths do too) stay distinct events in
+    /// one shared [`AlertDeduplicator`].
+    ///
+    /// The crate cannot name an instance for you: an indicator name does not tell two
+    /// configurations apart, and a hash of the parameters would depend on how the consumer built
+    /// them. Pass a stable label you own (`"rsi_14_3_3"`, a config key, a database id). The same
+    /// instance must get the same label on every replay, or a replayed event is no longer
+    /// recognised as a duplicate. An event without a source keeps the identity it had before
+    /// this method existed.
+    pub fn with_source(mut self, source: impl Into<String>) -> Self {
+        self.source = Some(source.into());
+        self.event_id = self.identity_key();
         self
     }
 
@@ -160,6 +197,7 @@ impl AlertEvent {
             self.timestamp,
             self.instrument.as_deref(),
             self.timeframe,
+            self.source.as_deref(),
         );
         self
     }
@@ -343,6 +381,56 @@ mod tests {
 
         assert!(!dedup.admit(&original.clone()));
         assert_eq!(original.identity_key(), original.event_id);
+    }
+
+    /// Plan 56: RSI and MFI both raise `bull_extreme` on the same bar; with a source each, a
+    /// shared deduplicator admits both, and a replay of either is still dropped.
+    #[test]
+    fn test_source_keeps_different_instances_apart() {
+        let alert = IndicatorAlert::new("bull_extreme", "oversold cross", 0.7);
+        let make = |source: &str| {
+            AlertEvent::new(alert.clone(), 3_660, EventPhase::Trigger)
+                .with_instrument("DAX")
+                .with_timeframe(Timeframe::Minute(5))
+                .with_source(source)
+        };
+        let (rsi, mfi, rsi_long) = (make("rsi_14"), make("mfi_14"), make("rsi_21"));
+        assert_eq!(rsi.source(), Some("rsi_14"));
+
+        let mut dedup = AlertDeduplicator::new();
+        assert!(dedup.admit(&rsi));
+        assert!(dedup.admit(&mfi), "another indicator, same kind and bar");
+        assert!(
+            dedup.admit(&rsi_long),
+            "another configuration of the same indicator"
+        );
+        assert!(!dedup.admit(&make("rsi_14")), "replay of the same instance");
+        assert!(!dedup.admit(&make("mfi_14")));
+        assert_eq!(dedup.len(), 3);
+    }
+
+    /// Plan 56: without a source the identity is exactly what it was before the field existed
+    /// (hand-built: five length-prefixed components), and no sourced ID can equal it.
+    #[test]
+    fn test_event_without_source_keeps_its_stored_id() {
+        let alert = IndicatorAlert::new("cross_up", "note", 0.8);
+        let plain = AlertEvent::new(alert.clone(), 1_000, EventPhase::Trigger)
+            .with_instrument("DAX")
+            .with_timeframe(Timeframe::Minute(5));
+        assert_eq!(plain.event_id, "3#DAX:2#5m:8#cross_up:7#trigger:1000");
+        let sourced = plain.clone().with_source("");
+        assert_ne!(sourced.event_id, plain.event_id);
+        assert_eq!(sourced.event_id, format!("{}:0#", plain.event_id));
+        assert_eq!(sourced.identity_key(), sourced.event_id);
+    }
+
+    /// A delimiter inside a source cannot move a component boundary.
+    #[test]
+    fn test_source_with_delimiters_does_not_collide() {
+        let alert = IndicatorAlert::new("k", "n", 0.5);
+        let a = AlertEvent::new(alert.clone(), 1, EventPhase::Setup).with_source("a:b");
+        let b = AlertEvent::new(alert, 1, EventPhase::Setup).with_source("a");
+        assert_ne!(a.event_id, b.event_id);
     }
 
     #[test]

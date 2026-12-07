@@ -48,6 +48,12 @@ Indicators with several lines put them into `extra`. A few examples:
 Check the unit before combining values: `atr` reports a percentage in `value` and the absolute ATR
 in `extra["raw"]`.
 
+The keys of `extra` are declared per entry as data: `registry::output_extras(name)` returns each
+key with its unit, whether it is on every output or only on some (`OutputPresence`), and what it
+holds. A test runs every entry over several series and fails when an entry emits a key it did not
+declare. Entries whose declaration is still missing are listed in
+`tests/output_extras_invariants.rs`; for those, read the type documentation.
+
 ## The registry
 
 `catalog()` returns one `IndicatorCatalogEntry` per entry, with `name`, `description`,

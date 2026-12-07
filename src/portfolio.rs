@@ -117,6 +117,7 @@ pub struct PortfolioSnapshot {
 
 /// Errors when evaluating a portfolio.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum PortfolioError {
     Valuation(ValuationError),
     InvalidInput(&'static str),

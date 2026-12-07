@@ -609,7 +609,24 @@ pub const DMI_DEFINITION: super::definition::IndicatorDefinition =
         checks: &[],
         facts: super::definition::IndicatorFacts::ratio()
             .bounded(-100.0, 100.0)
-            .range_dependent(),
+            .range_dependent()
+            .extras(&[
+                super::definition::OutputField::always(
+                    "plus_di",
+                    super::unit::IndicatorUnit::Ratio,
+                    "+DI, clamped to 0..=100",
+                ),
+                super::definition::OutputField::always(
+                    "minus_di",
+                    super::unit::IndicatorUnit::Ratio,
+                    "-DI, clamped to 0..=100",
+                ),
+                super::definition::OutputField::always(
+                    "di_diff",
+                    super::unit::IndicatorUnit::Ratio,
+                    "+DI minus -DI",
+                ),
+            ]),
         verification: super::definition::Verification::Verified,
         build: |p| Ok(Box::new(DmiEngine::new(p.count("period")))),
     };
@@ -624,7 +641,24 @@ pub const AROON_DEFINITION: super::definition::IndicatorDefinition =
         checks: &[],
         facts: super::definition::IndicatorFacts::ratio()
             .bounded(-100.0, 100.0)
-            .range_dependent(),
+            .range_dependent()
+            .extras(&[
+                super::definition::OutputField::always(
+                    "aroon_up",
+                    super::unit::IndicatorUnit::Ratio,
+                    "Aroon up, clamped to 0..=100",
+                ),
+                super::definition::OutputField::always(
+                    "aroon_down",
+                    super::unit::IndicatorUnit::Ratio,
+                    "Aroon down, clamped to 0..=100",
+                ),
+                super::definition::OutputField::always(
+                    "oscillator",
+                    super::unit::IndicatorUnit::Ratio,
+                    "Aroon up minus down, clamped to -100..=100",
+                ),
+            ]),
         verification: super::definition::Verification::Verified,
         build: |p| Ok(Box::new(AroonEngine::new(p.count("period")))),
     };
@@ -641,7 +675,20 @@ pub const PARABOLIC_SAR_DEFINITION: super::definition::IndicatorDefinition =
                 .meaning("cap of the acceleration factor"),
         ],
         checks: &[],
-        facts: super::definition::IndicatorFacts::price().range_dependent(),
+        facts: super::definition::IndicatorFacts::price()
+            .range_dependent()
+            .extras(&[
+                super::definition::OutputField::always(
+                    "is_long",
+                    super::unit::IndicatorUnit::Unitless,
+                    "1 while the SAR trails below price (long), 0 above",
+                ),
+                super::definition::OutputField::always(
+                    "af",
+                    super::unit::IndicatorUnit::Unitless,
+                    "the current acceleration factor",
+                ),
+            ]),
         verification: super::definition::Verification::Verified,
         build: |p| {
             let (step, max_step) = (p.number("step"), p.number("max_step"));

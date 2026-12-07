@@ -170,7 +170,20 @@ pub const MACD_DEFINITION: super::definition::IndicatorDefinition =
             lower: "fast_len",
             upper: "slow_len",
         }],
-        facts: super::definition::IndicatorFacts::unitless().centered(0.0),
+        facts: super::definition::IndicatorFacts::unitless()
+            .centered(0.0)
+            .extras(&[
+                super::definition::OutputField::always(
+                    "signal",
+                    super::unit::IndicatorUnit::Unitless,
+                    "EMA of the MACD line, in the MACD line price-difference scale",
+                ),
+                super::definition::OutputField::always(
+                    "hist",
+                    super::unit::IndicatorUnit::Unitless,
+                    "MACD minus signal",
+                ),
+            ]),
         verification: super::definition::Verification::Verified,
         build: |p| {
             Ok(Box::new(Macd::new(

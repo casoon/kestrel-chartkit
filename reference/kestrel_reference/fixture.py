@@ -32,8 +32,9 @@ def render_contract(header, blocks):
     `@<case> open high low close volume [time] <columns...>`, one row per bar, `-` where a column
     has no value on that bar. The `time` column (the bar's timestamp in seconds) is written only
     for a case that sets timestamps; without it the bars are 900 seconds apart, the first at 900.
-    Columns: `value`, `secondary`, `state` (text), `extra:<field>` and `alert:<kind>`, each only
-    if it occurs in the case.
+    Columns: `value`, `secondary`, `signal`, `state` (text), `artifacts` (text, see
+    `tests/common/contract.rs`), `extra:<field>` and `alert:<kind>`, each only if it occurs in the
+    case. An alert value may be a list: several alerts of that kind on the bar, written `a|b`.
     """
     lines = [f"# {line}".rstrip() for line in header]
     for name, comment, case in blocks:
@@ -58,9 +59,7 @@ def render_contract(header, blocks):
             if kind != "bar":
                 columns.add(column)
             rows.setdefault(index, {})[column] = value
-        order = (["value"] if "value" in columns else []) + \
-                (["secondary"] if "secondary" in columns else []) + \
-                (["state"] if "state" in columns else []) + \
+        order = [c for c in ("value", "secondary", "signal", "state", "artifacts") if c in columns] + \
                 sorted(c for c in columns if c.startswith("extra:")) + \
                 sorted(c for c in columns if c.startswith("alert:"))
         assert set(order) == columns, (name, columns - set(order))
@@ -69,9 +68,21 @@ def render_contract(header, blocks):
         lines.append(f"@{name} " + " ".join(head))
         for index in range(1, int(case["bars"]) + 1):
             row = rows[index]
-            lines.append(" ".join("-" if c not in row else row[c] if c == "state" else repr(row[c])
-                                  for c in head))
+            lines.append(" ".join(_cell(row, c) for c in head))
     return "\n".join(lines) + "\n"
+
+
+def _cell(row, column):
+    """One table cell: `-` if the case has no value there, text as is (`state`, `artifacts`), several
+    alerts of one kind on a bar as `a|b`, any other number by `repr`."""
+    if column not in row:
+        return "-"
+    value = row[column]
+    if column in ("state", "artifacts"):
+        return value
+    if isinstance(value, (list, tuple)):
+        return "|".join(repr(v) for v in value)
+    return repr(value)
 
 
 def provenance(module):

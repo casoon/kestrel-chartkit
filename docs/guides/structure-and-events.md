@@ -231,6 +231,11 @@ Crosses use `crossed_over`/`crossed_under` with a relative tolerance (`CROSS_TOL
 derived from all of them, so `AlertDeduplicator::admit` drops a replayed bar but keeps the same
 event on another instrument or timeframe.
 
+When one consumer runs several instances of the same indicator (RSI 14 and RSI 21 on one
+instrument and timeframe), their alerts share kind, phase and timestamp. Label each instance with
+`AlertEvent::with_source("rsi_14")`: the label joins the identity, so the instances stay apart,
+while an event without a source keeps exactly the ID it had before.
+
 ```rust
 use kestrel_chartkit::{build_checked, AlertDeduplicator, AlertEvent, Bar, EventPhase};
 use std::collections::HashMap;

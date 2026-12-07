@@ -185,7 +185,20 @@ pub const CHANDELIER_EXIT_DEFINITION: super::definition::IndicatorDefinition =
                 .meaning("ATR multiple between the extreme and the stop"),
         ],
         checks: &[],
-        facts: super::definition::IndicatorFacts::price().range_dependent(),
+        facts: super::definition::IndicatorFacts::price()
+            .range_dependent()
+            .extras(&[
+                super::definition::OutputField::always(
+                    "long_stop",
+                    super::unit::IndicatorUnit::Price,
+                    "stop below price for a long position",
+                ),
+                super::definition::OutputField::always(
+                    "short_stop",
+                    super::unit::IndicatorUnit::Price,
+                    "stop above price for a short position",
+                ),
+            ]),
         verification: super::definition::Verification::Verified,
         build: |p| {
             Ok(Box::new(ChandelierExitEngine::new(

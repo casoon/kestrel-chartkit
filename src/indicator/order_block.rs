@@ -18,7 +18,6 @@ pub struct OrderBlockEngine {
     atr_len: usize,
     min_disp_mult: f64,
     bars: Vec<Bar>,
-    atr_vals: Vec<f64>,
     active_obs: Vec<OrderBlockZone>,
     bar_count: usize,
     alerts: Vec<IndicatorAlert>,
@@ -30,7 +29,6 @@ impl OrderBlockEngine {
             atr_len,
             min_disp_mult,
             bars: Vec::new(),
-            atr_vals: Vec::new(),
             active_obs: Vec::new(),
             bar_count: 0,
             alerts: Vec::new(),
@@ -59,7 +57,6 @@ impl Indicator for OrderBlockEngine {
 
     fn reset(&mut self) {
         self.bars.clear();
-        self.atr_vals.clear();
         self.active_obs.clear();
         self.bar_count = 0;
         self.alerts.clear();
@@ -89,7 +86,6 @@ impl Indicator for OrderBlockEngine {
             tr_sum += tr;
         }
         let current_atr = tr_sum / (self.atr_len as f64);
-        self.atr_vals.push(current_atr);
 
         let curr_idx = self.bars.len() - 1;
         let curr_bar = &self.bars[curr_idx];

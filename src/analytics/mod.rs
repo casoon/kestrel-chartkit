@@ -22,10 +22,8 @@ pub use cheat_sheet::{
 pub use fear_gauge::{fear_gauge_reading, FearGaugeReading, FearGaugeState};
 pub use fear_greed::{fear_greed_reading, FearGreedDriver, FearGreedReading, FearGreedState};
 pub use price::{price_summary, PriceSummary};
-#[allow(deprecated)]
 pub use price_location::{
-    price_location_series, true_range, wilder_atr_series, PriceLocation, PriceLocationConfig,
-    PriceLocationEngine, WilderAtr,
+    price_location_series, true_range, PriceLocation, PriceLocationConfig, PriceLocationEngine,
 };
 pub use regime::{vote_regime, RegimeReading, RegimeState};
 pub use seasonality::{monthly_seasonality, MonthStatistics, MonthlyReturn, SeasonalityReport};
@@ -34,17 +32,6 @@ pub use trend_persistence::{
     trend_persistence_reading, TrendPersistenceDirection, TrendPersistenceReading,
     TrendPersistenceSensor, TrendPersistenceState,
 };
-
-/// Former name of [`vote_regime`]; the name clashed with [`crate::regime::classify_regime`], which
-/// is a different classifier.
-#[deprecated(since = "0.43.0", note = "renamed to `vote_regime`")]
-pub fn classify_trend_regime(
-    bars: &[crate::Bar],
-    adx_len: usize,
-    window: usize,
-) -> Option<RegimeReading> {
-    vote_regime(bars, adx_len, window)
-}
 
 /// True range for a bar given the previous bar's close: the full
 /// three-term form, or high−low on the very first bar. Shared by the

@@ -37,13 +37,14 @@ pub enum ParamValue {
 impl ParamValue {
     /// Flattens this value to `f64` where that is a lossless, well-defined conversion (numeric
     /// and boolean values). Returns `None` for values with no meaningful scalar form (`Enum`,
-    /// `Text`, `Timeframe`, `Source`).
+    /// `Text`, `Timeframe`, `Source`) and for an `Int` or `Timestamp` that `f64` cannot hold
+    /// exactly (beyond ±2^53 only when its low bits are zero); `Float` and `Bool` always convert.
     pub fn as_f64(&self) -> Option<f64> {
         match self {
             ParamValue::Float(v) => Some(*v),
-            ParamValue::Int(v) => Some(*v as f64),
+            ParamValue::Int(v) => exact_f64(*v),
             ParamValue::Bool(v) => Some(if *v { 1.0 } else { 0.0 }),
-            ParamValue::Timestamp(v) => Some(*v as f64),
+            ParamValue::Timestamp(v) => exact_f64(*v),
             ParamValue::Enum(_)
             | ParamValue::Text(_)
             | ParamValue::Timeframe(_)
@@ -82,12 +83,71 @@ impl From<bool> for ParamValue {
     }
 }
 
+/// `v` as `f64` if the conversion round-trips, else `None`.
+///
+/// `f64` has 53 significant bits, so an `i64` beyond ±2^53 is exactly representable only when
+/// its low bits happen to be zero (`2^53 + 2` is, `2^53 + 1` is not). The round trip is checked
+/// in `i128` so that `i64::MAX`, which rounds up to 2^63, cannot slip through a saturating cast.
+fn exact_f64(v: i64) -> Option<f64> {
+    let f = v as f64;
+    (f as i128 == i128::from(v)).then_some(f)
+}
+
 /// A parameter map accepting typed values instead of only `f64`.
 pub type TypedParams = HashMap<String, ParamValue>;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn as_f64_is_exact_or_none_for_wide_integers() {
+        const LIMIT: i64 = 1 << 53;
+        for exact in [
+            0,
+            1_700_000_000,
+            LIMIT - 1,
+            LIMIT,
+            LIMIT + 2,
+            -(LIMIT - 1),
+            -LIMIT,
+            -(LIMIT + 2),
+        ] {
+            assert_eq!(
+                ParamValue::Int(exact).as_f64(),
+                Some(exact as f64),
+                "{exact}"
+            );
+            assert_eq!(
+                ParamValue::Timestamp(exact).as_f64(),
+                Some(exact as f64),
+                "{exact}"
+            );
+        }
+        for lossy in [LIMIT + 1, -(LIMIT + 1), LIMIT + 3, i64::MAX, i64::MIN + 1] {
+            assert_eq!(ParamValue::Int(lossy).as_f64(), None, "{lossy}");
+            assert_eq!(ParamValue::Timestamp(lossy).as_f64(), None, "{lossy}");
+        }
+        // i64::MIN is -2^63, exactly representable.
+        assert_eq!(ParamValue::Int(i64::MIN).as_f64(), Some(i64::MIN as f64));
+    }
+
+    #[test]
+    fn build_typed_rejects_an_integer_f64_cannot_hold_instead_of_rounding_it() {
+        use crate::indicator::registry::{build_typed, RegistryError};
+        let params = |v| TypedParams::from([("period".to_string(), ParamValue::Int(v))]);
+        assert!(build_typed("sma", &params(20)).is_ok());
+        assert!(build_typed("sma", &params((1 << 53) + 2)).is_err()); // exact, but out of range
+        match build_typed("sma", &params((1 << 53) + 1)) {
+            Err(RegistryError::InvalidParameter {
+                parameter, reason, ..
+            }) => {
+                assert_eq!(parameter, "period");
+                assert!(reason.contains("not exactly representable"), "{reason}");
+            }
+            other => panic!("expected InvalidParameter, got {:?}", other.map(|_| ())),
+        }
+    }
 
     #[test]
     fn test_as_f64_conversions() {

@@ -120,6 +120,7 @@ pub struct ScenarioArtifact {
 /// A typed, indicator-emitted result artifact.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[non_exhaustive]
 pub enum Artifact {
     Pivot(PivotArtifact),
     Zone(ZoneArtifact),

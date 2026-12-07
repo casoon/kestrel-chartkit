@@ -2,14 +2,17 @@
 //! fixture (`reference/kestrel_reference/fixtures/contract_*.py`).
 //!
 //! A case fixes the input bars and parameters and, for every bar, whether an output exists, its
-//! value, every `extra` field (and that there are no others), `secondary`, `state`, and the full set of
-//! alerts with their strength. [`check`] runs the indicator built through the registry, repeats
+//! value, every `extra` field (and that there are no others), `secondary`, and the full multiset of
+//! alerts with their strength (two alerts of one kind on a bar stay two). `signal`, `state` and
+//! `artifacts` are optional: a case that writes none leaves that field unchecked, a case that
+//! writes it fixes it on that bar. [`check`] runs the indicator built through the registry, repeats
 //! the run after `reset`, and returns every deviation as a line naming case, bar, timestamp,
 //! field, expected, actual and tolerance — the caller asserts the list is empty, the mutation
 //! tests that it is not.
 
 use std::collections::{BTreeMap, HashMap};
 
+use kestrel_chartkit::artifact::Artifact;
 use kestrel_chartkit::indicator::registry::build_checked;
 use kestrel_chartkit::indicator::{Indicator, IndicatorOutput};
 use kestrel_chartkit::model::Bar;
@@ -18,18 +21,124 @@ use kestrel_chartkit::{output_unit, IndicatorUnit};
 /// Spacing of the case bars, in seconds, for a case without a `time` column.
 const BAR_SECONDS: i64 = 900;
 
+/// One artifact as the contract states it: a label naming what it is and its numbers.
+///
+/// Written in a cell as `label@key=value,key=value`, several joined by `|` (see [`describe`] for
+/// the labels and keys of each artifact kind). An expected key must be present and match; keys the
+/// artifact carries beyond them are not checked.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExpectedArtifact {
+    pub label: String,
+    pub numbers: BTreeMap<String, f64>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExpectedOutput {
     pub value: f64,
     pub secondary: Option<f64>,
+    /// `None`: not part of the contract, not checked.
+    pub signal: Option<f64>,
     pub state: Option<String>,
+    /// `None`: not part of the contract. `Some`: the artifacts of this bar as a multiset, so an
+    /// empty list means the output carries none.
+    pub artifacts: Option<Vec<ExpectedArtifact>>,
     pub extra: BTreeMap<String, f64>,
 }
+
+/// The alerts of a bar as a multiset of (kind, strength): the order does not matter, the count does.
+pub type Alerts = Vec<(String, f64)>;
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ExpectedBar {
     pub output: Option<ExpectedOutput>,
-    pub alerts: BTreeMap<String, f64>,
+    pub alerts: Alerts,
+}
+
+impl ExpectedBar {
+    pub fn has_alert(&self, kind: &str) -> bool {
+        self.alerts.iter().any(|(k, _)| k == kind)
+    }
+
+    /// The alert kinds of the bar, in the order of the contract (a kind twice if it fires twice).
+    pub fn alert_kinds(&self) -> Vec<&str> {
+        self.alerts.iter().map(|(k, _)| k.as_str()).collect()
+    }
+}
+
+/// The artifact in the vocabulary of the contract.
+///
+/// - `Pivot`: label `pivot:high` / `pivot:low`; `ts`, `price`, `confirmed` (1/0).
+/// - `Zone`: label `zone:<kind>`; `top`, `bottom`, `strength`, `touches`, and `from`/`to` when set.
+/// - `Profile`: label `profile:<kind>`; `bins` (count), `poc`, `vah`, `val`, and `from`/`to` when set.
+/// - `Scenario`: label `scenario:<name>:<stage>`; `progress`, `invalidated` (1/0).
+pub fn describe(artifact: &Artifact) -> ExpectedArtifact {
+    let mut numbers = BTreeMap::new();
+    let mut put = |key: &str, value: f64| {
+        numbers.insert(key.to_string(), value);
+    };
+    let label = match artifact {
+        Artifact::Pivot(p) => {
+            put("ts", p.timestamp as f64);
+            put("price", p.price);
+            put("confirmed", f64::from(u8::from(p.confirmed)));
+            format!("pivot:{}", if p.is_high { "high" } else { "low" })
+        }
+        Artifact::Zone(z) => {
+            put("top", z.price_top);
+            put("bottom", z.price_bottom);
+            put("strength", z.strength);
+            put("touches", f64::from(z.touches));
+            if let Some((from, to)) = z.span() {
+                put("from", from as f64);
+                put("to", to as f64);
+            }
+            format!("zone:{}", z.kind)
+        }
+        Artifact::Profile(p) => {
+            put("bins", p.bins.len() as f64);
+            put("poc", p.poc);
+            put("vah", p.value_area_high);
+            put("val", p.value_area_low);
+            if let Some((from, to)) = p.span() {
+                put("from", from as f64);
+                put("to", to as f64);
+            }
+            format!("profile:{}", p.kind)
+        }
+        Artifact::Scenario(s) => {
+            put("progress", s.progress);
+            put("invalidated", f64::from(u8::from(s.invalidated)));
+            format!("scenario:{}:{}", s.name, s.stage)
+        }
+        other => panic!("contract helper does not describe the artifact {other:?}"),
+    };
+    ExpectedArtifact { label, numbers }
+}
+
+fn parse_artifacts(case: &str, row: usize, cell: &str) -> Vec<ExpectedArtifact> {
+    cell.split('|')
+        .map(|item| {
+            let (label, numbers) = item
+                .split_once('@')
+                .unwrap_or_else(|| panic!("case {case}: row {row}: artifact `{item}` has no `@`"));
+            let numbers = numbers
+                .split(',')
+                .map(|pair| {
+                    let (key, value) = pair.split_once('=').unwrap_or_else(|| {
+                        panic!("case {case}: row {row}: artifact number `{pair}`")
+                    });
+                    let value = value.parse().unwrap_or_else(|_| {
+                        panic!("case {case}: row {row}: artifact number `{pair}`")
+                    });
+                    (key.to_string(), value)
+                })
+                .collect();
+            ExpectedArtifact {
+                label: label.to_string(),
+                numbers,
+            }
+        })
+        .collect()
 }
 
 #[derive(Debug, Clone)]
@@ -105,14 +214,39 @@ pub fn load(fixture: &str, name: &str, indicator: &str, unit: IndicatorUnit) -> 
                 let mut output = ExpectedOutput {
                     value: f64::NAN,
                     secondary: None,
+                    signal: None,
                     state: None,
+                    artifacts: None,
                     extra: BTreeMap::new(),
                 };
                 let mut has_output = false;
+                let mut artifacts_written = false;
                 for (column, cell) in head.iter().zip(&cells).skip(5 + usize::from(timed)) {
                     if column == "state" {
                         if *cell != "-" {
                             output.state = Some(cell.to_string());
+                        }
+                        continue;
+                    }
+                    if column == "artifacts" {
+                        // In a case with this column every output has its artifacts stated:
+                        // `-` is the empty list.
+                        if *cell != "-" {
+                            artifacts_written = true;
+                            output.artifacts = Some(parse_artifacts(name, i, cell));
+                        }
+                        continue;
+                    }
+                    if let Some(kind) = column.strip_prefix("alert:") {
+                        if *cell != "-" {
+                            for strength in cell.split('|') {
+                                out.alerts.push((
+                                    kind.to_string(),
+                                    strength.parse().unwrap_or_else(|_| {
+                                        panic!("case {name}: row {i}: alert `{cell}`")
+                                    }),
+                                ));
+                            }
                         }
                         continue;
                     }
@@ -124,18 +258,26 @@ pub fn load(fixture: &str, name: &str, indicator: &str, unit: IndicatorUnit) -> 
                         has_output = true;
                     } else if column == "secondary" {
                         output.secondary = Some(value);
+                    } else if column == "signal" {
+                        output.signal = Some(value);
                     } else if let Some(field) = column.strip_prefix("extra:") {
                         output.extra.insert(field.to_string(), value);
-                    } else if let Some(kind) = column.strip_prefix("alert:") {
-                        out.alerts.insert(kind.to_string(), value);
                     } else {
                         panic!("case {name}: unknown column `{column}`");
                     }
                 }
+                if has_output
+                    && !artifacts_written
+                    && head.iter().any(|column| column == "artifacts")
+                {
+                    output.artifacts = Some(Vec::new());
+                }
                 assert!(
                     has_output
                         || (output.secondary.is_none()
+                            && output.signal.is_none()
                             && output.state.is_none()
+                            && !artifacts_written
                             && output.extra.is_empty()),
                     "case {name}: row {i} has output fields without a value"
                 );
@@ -179,8 +321,8 @@ pub fn load(fixture: &str, name: &str, indicator: &str, unit: IndicatorUnit) -> 
     }
 }
 
-/// One run: per bar the output and the alerts (kind → strength).
-type Run = Vec<(Option<IndicatorOutput>, BTreeMap<String, f64>)>;
+/// One run: per bar the output and the alerts (kind, strength).
+type Run = Vec<(Option<IndicatorOutput>, Alerts)>;
 
 fn run(indicator: &mut Box<dyn Indicator>, bars: &[Bar]) -> Run {
     bars.iter()
@@ -200,8 +342,8 @@ fn run(indicator: &mut Box<dyn Indicator>, bars: &[Bar]) -> Run {
 ///
 /// Checked areas: the configuration builds; the declared unit; `warmup_period()` is the bar of
 /// the first expected output; per bar presence, value, `secondary`, the exact set of `extra`
-/// fields and their values, the exact set of alert kinds and their strength; after `reset` the
-/// identical run again.
+/// fields and their values, the exact multiset of alerts with their strength, and where the case
+/// states them `signal`, `state` and `artifacts`; after `reset` the identical run again.
 pub fn check(case: &ContractCase) -> Vec<String> {
     let mut failures = Vec::new();
     let context = format!(
@@ -308,12 +450,26 @@ fn compare_output(
         (a, e) => failures.push(format!("{at}: secondary expected {e:?}, actual {a:?}")),
     }
     // A case that writes no state leaves it unchecked: most indicators publish none, and a few
-    // publish one their cases do not pin.
+    // publish one their cases do not pin. The same holds for `signal` and `artifacts`.
     if expected.state.is_some() && actual.state != expected.state {
         failures.push(format!(
             "{at}: state expected {:?}, actual {:?}",
             expected.state, actual.state
         ));
+    }
+    match (expected.signal, actual.signal) {
+        (None, _) => {}
+        (Some(e), Some(a)) => compare_number(at, "signal", a, e, tolerance, failures),
+        (Some(e), None) => failures.push(format!("{at}: signal expected {e}, missing")),
+    }
+    if let Some(expected_artifacts) = &expected.artifacts {
+        compare_artifacts(
+            at,
+            &actual.artifacts,
+            expected_artifacts,
+            tolerance,
+            failures,
+        );
     }
     for (key, expected_value) in &expected.extra {
         match actual.extra.get(key) {
@@ -337,31 +493,103 @@ fn compare_output(
     }
 }
 
+/// Multiset comparison: each expected alert needs its own actual alert of that kind within the
+/// tolerance, and every actual alert without a partner is a deviation. Two alerts of one kind on
+/// a bar therefore stay two; a missing or an extra one fails.
 fn compare_alerts(
     at: &str,
-    actual: &BTreeMap<String, f64>,
-    expected: &BTreeMap<String, f64>,
+    actual: &Alerts,
+    expected: &Alerts,
     tolerance: f64,
     failures: &mut Vec<String>,
 ) {
+    let mut unmatched: Vec<&(String, f64)> = actual.iter().collect();
     for (kind, strength) in expected {
-        match actual.get(kind) {
-            Some(&a) => compare_number(
-                at,
-                &format!("alert {kind} strength"),
-                a,
-                *strength,
-                tolerance,
-                failures,
-            ),
-            None => failures.push(format!("{at}: alert {kind} expected, missing")),
+        let partner = unmatched
+            .iter()
+            .position(|(k, a)| k == kind && within(*a, *strength, tolerance));
+        match partner {
+            Some(index) => {
+                unmatched.remove(index);
+            }
+            None => {
+                let same_kind: Vec<f64> = unmatched
+                    .iter()
+                    .filter(|(k, _)| k == kind)
+                    .map(|(_, a)| *a)
+                    .collect();
+                failures.push(if same_kind.is_empty() {
+                    format!("{at}: alert {kind} expected (strength {strength}), missing")
+                } else {
+                    format!(
+                        "{at}: alert {kind} strength expected {strength}, actual {same_kind:?}, tolerance {:e}",
+                        tolerance * strength.abs().max(1.0)
+                    )
+                });
+            }
         }
     }
-    for kind in actual.keys() {
-        if !expected.contains_key(kind) {
-            failures.push(format!("{at}: alert {kind} not expected"));
+    for (kind, strength) in unmatched {
+        failures.push(format!(
+            "{at}: alert {kind} not expected (strength {strength})"
+        ));
+    }
+}
+
+/// Multiset comparison of artifacts by label and numbers, like [`compare_alerts`]. Numbers the
+/// contract does not name are not checked.
+fn compare_artifacts(
+    at: &str,
+    actual: &[Artifact],
+    expected: &[ExpectedArtifact],
+    tolerance: f64,
+    failures: &mut Vec<String>,
+) {
+    let described: Vec<ExpectedArtifact> = actual.iter().map(describe).collect();
+    let mut unmatched: Vec<&ExpectedArtifact> = described.iter().collect();
+    for want in expected {
+        let partner = unmatched.iter().position(|have| {
+            have.label == want.label
+                && want.numbers.iter().all(|(key, value)| {
+                    have.numbers
+                        .get(key)
+                        .is_some_and(|actual| within(*actual, *value, tolerance))
+                })
+        });
+        match partner {
+            Some(index) => {
+                unmatched.remove(index);
+            }
+            None => {
+                let candidates: Vec<&BTreeMap<String, f64>> = unmatched
+                    .iter()
+                    .filter(|have| have.label == want.label)
+                    .map(|have| &have.numbers)
+                    .collect();
+                failures.push(format!(
+                    "{at}: artifact {} {:?} expected, {}",
+                    want.label,
+                    want.numbers,
+                    if candidates.is_empty() {
+                        "missing".to_string()
+                    } else {
+                        format!("actual {candidates:?}")
+                    }
+                ));
+            }
         }
     }
+    for have in unmatched {
+        failures.push(format!(
+            "{at}: artifact {} {:?} not expected",
+            have.label, have.numbers
+        ));
+    }
+}
+
+fn within(actual: f64, expected: f64, tolerance: f64) -> bool {
+    // Written so that a NaN on either side counts as a deviation.
+    (actual - expected).abs() <= tolerance * expected.abs().max(1.0)
 }
 
 fn compare_number(
@@ -373,9 +601,7 @@ fn compare_number(
     failures: &mut Vec<String>,
 ) {
     let bound = tolerance * expected.abs().max(1.0);
-    // Written so that a NaN on either side counts as a deviation.
-    let within = (actual - expected).abs() <= bound;
-    if !within {
+    if !within(actual, expected, tolerance) {
         failures.push(format!(
             "{at}: {field} expected {expected}, actual {actual}, tolerance {bound:e}"
         ));

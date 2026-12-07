@@ -1,6 +1,8 @@
 use kestrel_chartkit::engine::market_state::PlaybookState;
-use kestrel_chartkit::model::{Bar, MarketRegime};
-use kestrel_chartkit::scoring::composite::aggregate_subscores;
+use kestrel_chartkit::model::{Bar, InstrumentMeta, MarketRegime};
+use kestrel_chartkit::scoring::composite::{
+    aggregate_subscores, aggregate_subscores_with_instrument,
+};
 use kestrel_chartkit::signal::{PermissionGrade, SignalDirection, SubScore, TriggerAction};
 use std::collections::HashMap;
 
@@ -264,4 +266,105 @@ fn test_neutral_signal_has_no_trade_geometry() {
     assert!(signal.invalidation_zone.is_none());
     assert!(signal.setup_duration.is_none());
     assert!(signal.risk_plan.is_none());
+}
+
+// --- `aggregate_subscores_with_instrument` (plan 54 / N30) -------------------------------------
+//
+// Hand derivation. Bar close 100, ATR 1.0, so the unrounded plan is (powers of two, exact in f64)
+//   long : entry 100, stop 100 - 1.5 = 98.5,  target_1 101,  target_2 102,  ratio 2 / 1.5 = 4/3
+//   short: entry 100, stop 100 + 1.5 = 101.5, target_1 99,   target_2 98,   ratio 2 / 1.5 = 4/3
+// Tick rounding is `round(price / tick) * tick`, half away from zero.
+//   tick 2: long  98.5 -> 49.25 -> 49 -> 98;   101 -> 50.5 -> 51 -> 102;  102 -> 102;  entry 100
+//           short 101.5 -> 50.75 -> 51 -> 102;  99 -> 49.5 -> 50 -> 100;   98 -> 98;   entry 100
+//           risk 2, reward 2, ratio 1 — different from the unrounded 4/3, so the ratio has to be
+//           recomputed from the rounded prices.
+//   tick 4: stop 98.5 -> 24.625 -> 25 -> 100 and 101.5 -> 25.375 -> 25 -> 100: the stop collapses
+//           onto the entry (risk 0), the plan is untradable and is dropped.
+
+fn tick(tick_size: f64) -> InstrumentMeta {
+    InstrumentMeta {
+        tick_size,
+        ..InstrumentMeta::default()
+    }
+}
+
+fn composite_with(
+    regime: MarketRegime,
+    score: f64,
+    instrument: &InstrumentMeta,
+) -> kestrel_chartkit::signal::CompositeSignal {
+    let bar = Bar::new(1000, 100.0, 105.0, 95.0, 100.0, 1000.0);
+    aggregate_subscores_with_instrument(
+        directional_subscores(score),
+        None,
+        regime,
+        Vec::new(),
+        Some(&bar),
+        1.0,
+        instrument,
+    )
+}
+
+#[test]
+fn with_instrument_bullish_plan_is_rounded_and_ratio_recomputed() {
+    let composite = composite_with(MarketRegime::BullishExpansion, 0.9, &tick(2.0));
+    assert_eq!(composite.trigger, TriggerAction::Buy);
+
+    let plan = composite.risk_plan.expect("valid rounded plan is kept");
+    assert_eq!(plan.entry, 100.0);
+    assert_eq!(plan.stop_loss, 98.0);
+    assert_eq!(plan.target_1, 102.0);
+    assert_eq!(plan.target_2, 102.0);
+    assert_eq!(plan.risk_reward_ratio, 1.0);
+
+    // The target/invalidation zones are not touched by the wrapper.
+    assert_eq!(composite.target_zone.expect("zone").price, 102.0);
+    assert_eq!(composite.invalidation_zone.expect("zone").price, 98.5);
+}
+
+#[test]
+fn with_instrument_bearish_plan_is_rounded_and_ratio_recomputed() {
+    let composite = composite_with(MarketRegime::BearishExpansion, -0.9, &tick(2.0));
+    assert_eq!(composite.trigger, TriggerAction::Sell);
+
+    let plan = composite.risk_plan.expect("valid rounded plan is kept");
+    assert_eq!(plan.entry, 100.0);
+    assert_eq!(plan.stop_loss, 102.0);
+    assert_eq!(plan.target_1, 100.0);
+    assert_eq!(plan.target_2, 98.0);
+    assert_eq!(plan.risk_reward_ratio, 1.0);
+}
+
+#[test]
+fn with_instrument_drops_a_plan_whose_stop_collapses_onto_the_entry() {
+    for (regime, score, trigger) in [
+        (MarketRegime::BullishExpansion, 0.9, TriggerAction::Buy),
+        (MarketRegime::BearishExpansion, -0.9, TriggerAction::Sell),
+    ] {
+        let composite = composite_with(regime, score, &tick(4.0));
+        // The trade signal itself is unchanged; only the untradable plan is withdrawn.
+        assert_eq!(composite.trigger, trigger);
+        assert_eq!(composite.risk_plan, None, "{trigger:?}");
+
+        // Control: the unrounded aggregate has a plan, so the drop is due to the tick grid.
+        let bar = Bar::new(1000, 100.0, 105.0, 95.0, 100.0, 1000.0);
+        let raw = aggregate_subscores(
+            directional_subscores(score),
+            None,
+            regime,
+            Vec::new(),
+            Some(&bar),
+            1.0,
+        );
+        let plan = raw.risk_plan.expect("unrounded plan exists");
+        assert_eq!(plan.stop_loss, if score > 0.0 { 98.5 } else { 101.5 });
+    }
+}
+
+#[test]
+fn with_instrument_without_a_trigger_has_no_plan_to_round() {
+    // Neutral scores: no trigger, no plan, and the wrapper does not invent one.
+    let composite = composite_with(MarketRegime::Consolidation, 0.0, &tick(2.0));
+    assert_eq!(composite.trigger, TriggerAction::Hold);
+    assert_eq!(composite.risk_plan, None);
 }

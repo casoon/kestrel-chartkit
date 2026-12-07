@@ -64,11 +64,12 @@ order: 1
 
 <ApiEntry
   kind="fn"
-  name="pair_catalog"
-  signature={`pub fn pair_catalog() -> Vec<IndicatorCatalogEntry>`}
+  name="catalog_of"
+  signature={`pub fn catalog_of(input: IndicatorInput) -> Vec<IndicatorCatalogEntry>`}
 >
-  The indicators that read two bar series (`relative_strength`, `correlation`). None of them is in
-  `catalog()`; `input_series(name)` returns `Some(2)` for these names and `Some(1)` for the others.
+  The entries of `catalog()` that read the given input. `catalog_of(IndicatorInput::Pair)` lists the
+  indicators that read two bar series (`relative_strength`, `correlation`); `input_series(name)`
+  returns `Some(2)` for these names and `Some(1)` for the others.
 </ApiEntry>
 
 <ApiEntry
@@ -79,7 +80,7 @@ order: 1
     params: &HashMap<String, f64>,
 ) -> Result<Box<dyn PairIndicator>, RegistryError>`}
   params={[
-    { name: 'name', type: '&str', desc: 'A name from pair_catalog(), e.g. "relative_strength".' },
+    { name: 'name', type: '&str', desc: 'A name from catalog_of(IndicatorInput::Pair), e.g. "relative_strength".' },
     { name: 'params', type: '&HashMap<String, f64>', desc: 'Parameter overrides. Missing keys take the defaults.' },
   ]}
 />

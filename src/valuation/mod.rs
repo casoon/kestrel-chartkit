@@ -47,6 +47,7 @@ use crate::option::{black_scholes_merton, BlackScholesInputs, OptionError, Optio
 /// Distinct from [`crate::contract::ValuationError`], which is about a single contract's own
 /// arithmetic; this one is about the market data a valuation runs on.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum ValuationContextError {
     /// No discount curve for this currency. The context does not invent one.
     MissingDiscountCurve(Currency),

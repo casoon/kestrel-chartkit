@@ -197,6 +197,25 @@ def doji_bars():
     return bars + [(10.6, 10.6, 10.6, 10.6, 1000.0)]
 
 
+def fall_rebound_bars(falls, rises, start=100.0, close_at_low=False):
+    """`falls` losing bars, then `rises`; each close moves by the given step. With `close_at_low`
+    the losing bars close on their low (a close at the lowest low of the window)."""
+    closes = segments(start, [(len(falls), falls), (len(rises), rises)])
+    bars = shaped(closes)
+    if close_at_low:
+        bars = [(o, h, c if c < o else l, c, v) for (o, h, l, c, v), c in zip(bars, closes)]
+    return bars
+
+
+# Zero-scale threshold cases (plan 52): a threshold at zero has no scale. Exceeded -> strength 1,
+# only reached -> strength 0, and never NaN from 0 / 0.
+FALLS = [-1.0, -1.5, -1.2, -2.0, -1.1, -1.7, -1.3, -1.6]
+# The stochastic needs a range: a few small gains keep the RSI from sitting flat at 0, so it is
+# the lowest value of its window on consecutive bars (%K and %D at exactly 0).
+STOCH_FALLS = [0.3, 0.1, -1.9, -1.8, -1.9, -1.5, -0.8, 0.2, -0.9]
+REBOUND = [1.5, 2.0, 1.0, 1.8, -0.5, 1.2, 2.2, 0.9, 1.4, 1.1]
+
+
 def closes_of(bars):
     return [b[3] for b in bars]
 
@@ -659,6 +678,34 @@ def build():
                    *mfi_case(5, 1, 70.0, 30.0, swing60)),
         case_block("mfi_zero_volume", "No volume: no flow, raw MFI 50, no alert",
                    *mfi_case(6, 2, 80.0, 20.0, zero_volume)),
+
+        case_block("stoch_rsi_zero_oversold",
+                   "Stochastic RSI(3, 3, 2, 2), oversold 0: the RSI keeps making new window lows, so %K "
+                   "sits at exactly 0; the rebound crosses with the minimum at the threshold: 0",
+                   *stoch_rsi_case(3, 3, 2, 2, 100.0, 0.0,
+                                   fall_rebound_bars(STOCH_FALLS, REBOUND))),
+        case_block("mfi_zero_oversold",
+                   "MFI(4) with avg_len 1, oversold 0: only falling typical prices give no inflow, "
+                   "MFI 0; the rebound crosses with the minimum exactly at the threshold: 0",
+                   *mfi_case(4, 1, 100.0, 0.0, fall_rebound_bars(FALLS, REBOUND))),
+        case_block("williams_r_zero_oversold",
+                   "Williams %R(4) with avg_len 1, oversold 0: closes on the lowest low give 0; the "
+                   "rebound crosses with the minimum exactly at the threshold: 0",
+                   *williams_r_case(4, 1, 100.0, 0.0,
+                                    fall_rebound_bars(FALLS, REBOUND, close_at_low=True))),
+        case_block("cci_zero_oversold",
+                   "CCI(7) with avg_len 1, oversold 0: the line dips below 0, the threshold is "
+                   "exceeded and has no scale: strength 1",
+                   *cci_case(7, 1, 100.0, 0.0, swing60)),
+        case_block("cci_zero_overbought",
+                   "CCI(7) with avg_len 1, overbought 0: the line rises above 0: strength 1",
+                   *cci_case(7, 1, 0.0, -100.0, swing60)),
+        case_block("fisher_transform_zero_oversold",
+                   "Fisher(6) with avg_len 1, oversold 0: exceeded without a scale: strength 1",
+                   *fisher_case(6, 1, 1.5, 0.0, swing39)),
+        case_block("fisher_transform_zero_overbought",
+                   "Fisher(6) with avg_len 1, overbought 0: exceeded without a scale: strength 1",
+                   *fisher_case(6, 1, 0.0, -1.5, swing39)),
 
         case_block("pmo_defaults", "PMO(35, 20, 10) over the trend series",
                    *pmo_case(35, 20, 10, trend)),

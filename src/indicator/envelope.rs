@@ -72,7 +72,23 @@ pub const ENVELOPE_DEFINITION: super::definition::IndicatorDefinition =
                 .meaning("band distance from the basis, in percent"),
         ],
         checks: &[],
-        facts: super::definition::IndicatorFacts::price(),
+        facts: super::definition::IndicatorFacts::price().extras(&[
+            super::definition::OutputField::always(
+                "basis",
+                super::unit::IndicatorUnit::Price,
+                "moving-average basis, equal to the primary value",
+            ),
+            super::definition::OutputField::always(
+                "upper",
+                super::unit::IndicatorUnit::Price,
+                "upper envelope",
+            ),
+            super::definition::OutputField::always(
+                "lower",
+                super::unit::IndicatorUnit::Price,
+                "lower envelope",
+            ),
+        ]),
         verification: super::definition::Verification::Verified,
         build: |p| {
             Ok(Box::new(EnvelopeEngine::new(

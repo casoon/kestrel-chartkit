@@ -265,7 +265,10 @@ pub const ATR_DEFINITION: super::definition::IndicatorDefinition =
                 .meaning("bars in the Wilder average of the percentage (signal)"),
         ],
         checks: &[],
-        facts: super::definition::IndicatorFacts::ratio().non_negative().range_dependent(),
+        facts: super::definition::IndicatorFacts::ratio().non_negative().range_dependent().extras(&[
+            super::definition::OutputField::always("raw", super::unit::IndicatorUnit::Unitless, "the same ATR as a price distance, in the price units of the series"),
+            super::definition::OutputField::always("signal", super::unit::IndicatorUnit::Ratio, "Wilder smoothing of the percentage series, in percent"),
+        ]),
         verification: super::definition::Verification::Verified,
         build: |p| {
             let smoothing = SmootherKind::from_name(p.choice("smoothing"))

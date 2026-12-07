@@ -16,8 +16,8 @@ Conventions the type documentation leaves open, assumed here (each also named at
   marked as such in the coverage matrix: `rvol` `extreme_rvol` 0.9 at RVOL >= 2.5;
   `volume_profile` `price_at_poc` 0.85 when |close - POC| / close <= 0.003, otherwise
   `price_above_vah` 0.8 for close > VAH, otherwise `price_below_val` 0.8 for close < VAL;
-  `persistent_volume_profile` one `bin_expired` 0.3 when a bar leaving the window takes the last
-  touch away from a bin.
+  `persistent_volume_profile` a `bin_expired` 0.3 for every bin a bar leaving the window takes
+  the last touch away from (several bins on one bar give several alerts).
 - `klinger` publishes `extra["kvo"]` (equal to `value`) beside the documented `signal`, `hist`
   and `volume_force`.
 - `hires_volume_flow`: the window of both robust bands holds the last `window_len` values, the
@@ -412,14 +412,74 @@ def extended_profile_case(lookback, num_bins, bars):
     return {"lookback": float(lookback), "num_bins": float(num_bins)}, bars, expected
 
 
+# Classification of the extended profile (the defaults of ExtendedVolumeProfileEngine): a bin is a
+# high-volume node at or above 1.5 x the mean bin volume, a low-volume node at or below 0.5 x it.
+HVN_MULTIPLIER, LVN_MULTIPLIER = 1.5, 0.5
+NODE_MARGIN = 1e-9
+
+
+def _node_class(volume, mean):
+    """'hvn', 'lvn' or None; a volume within NODE_MARGIN (relative) of a limit is refused so that
+    rounding cannot decide the class."""
+    for limit in (mean * HVN_MULTIPLIER, mean * LVN_MULTIPLIER):
+        if volume != limit and abs(volume - limit) <= NODE_MARGIN * max(1.0, abs(limit)):
+            raise ValueError(f"fragile node class: {volume!r} vs {limit!r}")
+    if volume >= mean * HVN_MULTIPLIER:
+        return "hvn"
+    if volume <= mean * LVN_MULTIPLIER:
+        return "lvn"
+    return None
+
+
+def artifact_cell(items):
+    """`label@key=value,...` per artifact, joined by `|`: the cell format of the `artifacts`
+    column (see tests/common/contract.rs, `describe`)."""
+    return "|".join(label + "@" + ",".join(f"{k}={float(v)!r}" for k, v in numbers.items())
+                    for label, numbers in items)
+
+
+def extended_profile_artifacts(lookback, num_bins, bars):
+    """The artifacts of the extended profile on every bar with an output, from the documented
+    construction: bins as in `_bins`, POC / value area as in `_profile`; the volume profile and
+    the delta profile each carry `num_bins` bins and the POC and value-area prices, bounded by the
+    first and last bar of the window; contiguous high- or low-volume bins merge into one zone
+    (`hvn_zone` / `lvn_zone`) from the lowest bin's bottom to the highest bin's top, strength =
+    its volume / the window's volume, no touches. Bar times are 900 seconds apart from 900 on."""
+    cells = {}
+    for i in range(lookback - 1, len(bars)):
+        window = bars[i + 1 - lookback:i + 1]
+        if max(b[1] for b in window) - min(b[2] for b in window) < 1e-8:
+            continue
+        low, step, volumes, total = _bins(window, num_bins)
+        poc, vah, val = _profile(window, num_bins)
+        span = {"from": 900.0 * (i + 2 - lookback), "to": 900.0 * (i + 1)}
+        sums = {"bins": float(num_bins), "poc": poc, "vah": vah, "val": val, **span}
+        items = [("profile:volume_profile", sums), ("profile:delta_profile", dict(sums))]
+        mean = total / num_bins
+        classes = [_node_class(v, mean) for v in volumes]
+        index = 0
+        while index < num_bins:
+            if classes[index] is None:
+                index += 1
+                continue
+            start = index
+            while index < num_bins and classes[index] == classes[start]:
+                index += 1
+            items.append((f"zone:{classes[start]}_zone",
+                          {"top": low + index * step, "bottom": low + start * step,
+                           "strength": sum(volumes[start:index]) / total, "touches": 0.0, **span}))
+        cells[i + 1] = artifact_cell(items)
+    return cells
+
+
 def _grid_keys(bar, width):
     start = math.floor(bar[2] / width)
     return set(range(start, max(math.floor(bar[1] / width), start) + 1))
 
 
 def persistent_profile_case(lookback, width, bars):
-    """value = `volume._persistent_poc` over the last `lookback` bars. `bin_expired` 0.3 when the
-    bar leaving the window was the last to touch a bin (undocumented alert)."""
+    """value = `volume._persistent_poc` over the last `lookback` bars. One `bin_expired` 0.3 for
+    every bin the bar leaving the window was the last to touch (undocumented alert)."""
     expected = []
     for i in range(len(bars)):
         if i + 1 < lookback:
@@ -429,8 +489,9 @@ def persistent_profile_case(lookback, width, bars):
         alerts = {}
         if i >= lookback:
             remaining = set().union(*(_grid_keys(b, width) for b in window))
-            if _grid_keys(bars[i - lookback], width) - remaining:
-                alerts["bin_expired"] = 0.3
+            lost = len(_grid_keys(bars[i - lookback], width) - remaining)
+            if lost:
+                alerts["bin_expired"] = [0.3] * lost if lost > 1 else 0.3
         expected.append(((_persistent_poc(window, width), {}), alerts))
     return {"lookback": float(lookback), "bin_width": width}, bars, expected
 
@@ -735,6 +796,21 @@ def cases():
     ]
 
 
+def artifact_blocks():
+    """Cases that also fix the `artifacts` of every output (plan 62)."""
+    bars = shaped(14, 41) + [(98.0, 98.0, 98.0, 98.0, 0.0)] * 3
+    blocks = []
+    for lookback, num_bins in ((5, 10), (8, 6)):
+        params, bars_, expected = extended_profile_case(lookback, num_bins, bars)
+        name = f"extended_volume_profile_artifacts_{lookback}_{num_bins}"
+        block = case_block(name, f"Extended profile ({lookback}, {num_bins}): the profile, delta "
+                           "profile and node zones of every window", params, bars_, expected)
+        for bar, cell in extended_profile_artifacts(lookback, num_bins, bars_).items():
+            block[2][f"out{bar}_artifacts"] = cell
+        blocks.append(block)
+    return blocks
+
+
 def build():
     header = provenance("contract_volume") + [
         "",
@@ -742,4 +818,5 @@ def build():
     ]
     blocks = [case_block(name, comment, *case) for name, comment, case in cases() + tpo_cases()]
     blocks += [oscillator_block(name, comment, case) for name, comment, case in oscillator_cases()]
+    blocks += artifact_blocks()
     return header, blocks

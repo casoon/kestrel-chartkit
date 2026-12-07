@@ -133,6 +133,13 @@ fn stoch_rsi_short() {
     holds("stoch_rsi_short", "stoch_rsi", IndicatorUnit::Ratio);
 }
 
+/// Plan 52: thresholds at zero have no scale. Only reached (minimum exactly on the threshold):
+/// strength 0; exceeded: strength 1.
+#[test]
+fn stoch_rsi_zero_oversold() {
+    holds("stoch_rsi_zero_oversold", "stoch_rsi", IndicatorUnit::Ratio);
+}
+
 #[test]
 fn stoch_rsi_flat() {
     holds("stoch_rsi_flat", "stoch_rsi", IndicatorUnit::Ratio);
@@ -160,6 +167,16 @@ fn cci_raw() {
 }
 
 #[test]
+fn cci_zero_oversold() {
+    holds("cci_zero_oversold", "cci", IndicatorUnit::Ratio);
+}
+
+#[test]
+fn cci_zero_overbought() {
+    holds("cci_zero_overbought", "cci", IndicatorUnit::Ratio);
+}
+
+#[test]
 fn cci_flat() {
     holds("cci_flat", "cci", IndicatorUnit::Ratio);
 }
@@ -183,6 +200,11 @@ fn mfi_defaults() {
 #[test]
 fn mfi_short() {
     holds("mfi_short", "mfi", IndicatorUnit::Ratio);
+}
+
+#[test]
+fn mfi_zero_oversold() {
+    holds("mfi_zero_oversold", "mfi", IndicatorUnit::Ratio);
 }
 
 #[test]
@@ -301,6 +323,15 @@ fn williams_r_raw() {
 }
 
 #[test]
+fn williams_r_zero_oversold() {
+    holds(
+        "williams_r_zero_oversold",
+        "williams_r",
+        IndicatorUnit::Ratio,
+    );
+}
+
+#[test]
 fn williams_r_flat() {
     holds("williams_r_flat", "williams_r", IndicatorUnit::Ratio);
 }
@@ -359,6 +390,24 @@ fn fisher_transform_defaults() {
 fn fisher_transform_raw() {
     holds(
         "fisher_transform_raw",
+        "fisher_transform",
+        IndicatorUnit::Ratio,
+    );
+}
+
+#[test]
+fn fisher_transform_zero_oversold() {
+    holds(
+        "fisher_transform_zero_oversold",
+        "fisher_transform",
+        IndicatorUnit::Ratio,
+    );
+}
+
+#[test]
+fn fisher_transform_zero_overbought() {
+    holds(
+        "fisher_transform_zero_overbought",
         "fisher_transform",
         IndicatorUnit::Ratio,
     );

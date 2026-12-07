@@ -40,6 +40,25 @@ def crossed_under(prev_a, prev_b, a, b):
     return prev_a >= prev_b - tol and a < b - tol
 
 
+def threshold_strength(excess, scale):
+    """How far an extreme lies beyond a threshold: excess / scale clamped to 0..1. A threshold at
+    zero has no scale: 1 if it was exceeded (excess > 0), 0 if it was only reached."""
+    if scale == 0.0:
+        return 1.0 if excess > 0.0 else 0.0
+    return clamp(excess / scale, 0.0, 1.0)
+
+
+def add_alert(alerts, kind, strength):
+    """Records one more alert of `kind` on a bar: a second alert of the same kind is kept (the
+    fixture writes the strengths as `a|b`), not merged into the first."""
+    if kind not in alerts:
+        alerts[kind] = strength
+    elif isinstance(alerts[kind], list):
+        alerts[kind].append(strength)
+    else:
+        alerts[kind] = [alerts[kind], strength]
+
+
 def flat_bar(close, spread=1.0, volume=1000.0):
     """Open below the close and an asymmetric range, so a wrong price field shows."""
     return (close - 0.3, close + spread, close - 0.6 * spread, close, volume)
@@ -90,9 +109,9 @@ def rsi_case(rsi_len, avg_len, sig_len, overbought, oversold, closes):
             window = line[max(0, k - 4):k + 1]
             low, high = (min(window), max(window)) if len(window) == 5 else (None, None)
             if crossed_over(prev_value, prev_sig, value, sig) and low is not None and low <= oversold:
-                alerts["bull_extreme"] = clamp((oversold - low) / abs(oversold), 0.0, 1.0)
+                alerts["bull_extreme"] = threshold_strength(oversold - low, abs(oversold))
             if crossed_under(prev_value, prev_sig, value, sig) and high is not None and high >= overbought:
-                alerts["bear_extreme"] = clamp((high - overbought) / abs(overbought), 0.0, 1.0)
+                alerts["bear_extreme"] = threshold_strength(high - overbought, abs(overbought))
             if crossed_over(prev_value, 50.0, value, 50.0):
                 alerts["bull_mid_cross"] = 1.0
             if crossed_under(prev_value, 50.0, value, 50.0):
@@ -223,6 +242,9 @@ def case_block(name, comment, params, bars, expected, times=None):
     return (name, comment, case)
 
 
+# Eight losses (RSI 0 from the third on), then a rebound with one pullback.
+RSI_FALL_REBOUND = wave(22, 100.0, [-1.0, -1.5, -1.2, -2.0, -1.1, -1.7, -1.3, -1.6, 1.5, 2.0, 1.0,
+                                    1.8, -0.5, 1.2, 2.2, 0.9, 1.4, 1.1, -0.4, 1.7, 1.3, 2.1])
 RSI_WAVE = wave(60, 100.0, [1.5, 1.2, 1.0, 0.8, -0.3, -1.6, -1.4, -1.1, -0.9, 0.4])
 
 
@@ -244,6 +266,10 @@ def build():
                    *rsi_case(5, 1, 3, 70.0, 30.0, RSI_WAVE)),
         case_block("rsi_defaults", "RSI with the catalog defaults (14, 3, 3, 70/30)",
                    *rsi_case(14, 3, 3, 70.0, 30.0, RSI_WAVE)),
+        case_block("rsi_zero_oversold",
+                   "RSI(3), oversold 0: a pure fall pins the line at 0, the rebound crosses its signal "
+                   "with the window minimum exactly at the threshold; no scale, reached not exceeded: 0",
+                   *rsi_case(3, 1, 2, 100.0, 0.0, RSI_FALL_REBOUND)),
         case_block("rsi_flatrise", "RSI(3): flat closes give 50, a rise without losses 100",
                    *rsi_case(3, 1, 2, 70.0, 30.0, [10.0] * 6 + [11.0, 12.0, 13.0, 14.0])),
         case_block("atr_gaps", "ATR(5), signal 3: gaps and wide ranges between quiet phases",

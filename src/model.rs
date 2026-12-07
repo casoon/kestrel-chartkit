@@ -102,6 +102,7 @@ impl Default for InstrumentMeta {
 
 /// Reason why [`InstrumentMeta`] fails the operative validity contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum InstrumentMetaError {
     NonPositiveTickSize,
     NonFiniteTickSize,
@@ -447,6 +448,7 @@ pub struct Bar {
 
 /// Reason why an OHLCV bar violates the public input contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum BarValidationError {
     NonFiniteValue,
     NonPositivePrice,

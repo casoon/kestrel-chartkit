@@ -204,7 +204,13 @@ pub const BOLLINGER_DEFINITION: super::definition::IndicatorDefinition =
                 .meaning("band distance from the basis, in standard deviations"),
         ],
         checks: &[],
-        facts: super::definition::IndicatorFacts::price(),
+        facts: super::definition::IndicatorFacts::price().extras(&[
+            super::definition::OutputField::always("basis", super::unit::IndicatorUnit::Price, "SMA basis, equal to the primary value"),
+            super::definition::OutputField::always("upper", super::unit::IndicatorUnit::Price, "upper band, basis plus mult standard deviations"),
+            super::definition::OutputField::always("lower", super::unit::IndicatorUnit::Price, "lower band, basis minus mult standard deviations"),
+            super::definition::OutputField::always("bandwidth", super::unit::IndicatorUnit::Ratio, "(upper - lower) / basis, 0 for a zero basis"),
+            super::definition::OutputField::always("percent_b", super::unit::IndicatorUnit::Ratio, "(close - lower) / (upper - lower), 0.5 for a zero-width band"),
+        ]),
         verification: super::definition::Verification::Verified,
         build: |p| {
             let variance = match p.choice("variance") {

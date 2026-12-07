@@ -1,13 +1,8 @@
 //! Price location and Wilder ATR against `reference/kestrel_reference/fixtures/price_location.py`.
 
-// The deprecated `wilder_atr_series` is still the public ATR series of this module and stays checked.
-#![allow(deprecated)]
-
 mod common;
 
-use kestrel_chartkit::analytics::{
-    price_location_series, wilder_atr_series, PriceLocation, PriceLocationConfig,
-};
+use kestrel_chartkit::analytics::{price_location_series, PriceLocation, PriceLocationConfig};
 
 const GOLDEN: &str = include_str!("fixtures/golden_price_location.txt");
 
@@ -87,13 +82,4 @@ fn test_price_location_matches_the_reference() {
             }
         }
     }
-}
-
-#[test]
-fn test_wilder_atr_series_is_the_engine_atr() {
-    let bars = common::wave_series(330);
-    let atr = wilder_atr_series(&bars, 14);
-    let loc = price_location_series(&bars, PriceLocationConfig::default());
-    assert!(atr.iter().zip(&loc).all(|(a, l)| *a == l.atr));
-    assert_eq!(atr.iter().position(Option::is_some), Some(13));
 }

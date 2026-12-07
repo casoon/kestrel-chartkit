@@ -613,9 +613,7 @@ fn trendlines_decimal_node() {
     assert!(close_to(line(26, "value"), 101.26));
     assert_eq!(line(26, "break"), Some(0.0));
     assert_eq!(line(27, "break"), Some(1.0));
-    assert!(case.expected[27]
-        .alerts
-        .contains_key("bear_support_line_break"));
+    assert!(case.expected[27].has_alert("bear_support_line_break"));
 
     // Die berührenden Knoten: die drei Tiefs, ältestes zuerst.
     let listed = |bar: usize, list: &str| -> Vec<(f64, f64)> {

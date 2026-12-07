@@ -8,6 +8,7 @@ use crate::model::Bar;
 /// empty bin vector (and panic on the first non-flat window in `on_bar`) or an unbounded lookback
 /// window, so `try_new` rejects them explicitly (finding 06) rather than silently normalizing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum VolumeProfileConfigError {
     /// `lookback` was `0`; it must be at least `1`.
     ZeroLookback,

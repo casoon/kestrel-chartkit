@@ -111,6 +111,9 @@ pub struct PriceStats {
     /// Number of wins, the count behind `win_rate` — for anything that needs the integer, such as
     /// an interval around the rate.
     pub wins: i64,
+    /// Number of values that were present (not `None`), the count behind `avg_pnl`. It is below
+    /// `closed_count` when some outcomes had no value.
+    pub present_count: i64,
     pub win_rate: f64,
     pub avg_pnl: f64,
     pub total_pnl: f64,
@@ -135,6 +138,7 @@ impl PriceStats {
         Self {
             closed_count: n,
             wins,
+            present_count: present,
             win_rate: if n > 0 { wins as f64 / n as f64 } else { 0.0 },
             avg_pnl: if present > 0 {
                 total / present as f64
@@ -144,14 +148,14 @@ impl PriceStats {
             total_pnl: total,
         }
     }
-    /// Merge disjoint summaries in the same price unit: counts, wins and totals add up, `win_rate
-    /// = wins / closed_count`, and `avg_pnl = total_pnl / closed_count`. The present count is not
-    /// kept in a summary, so where the inputs held `None` values this mean differs from
-    /// [`PriceStats::compute`] over the combined values, which divides by the present count.
+    /// Merge disjoint summaries in the same price unit: counts, present counts, wins and totals
+    /// add up, `win_rate = wins / closed_count`, and `avg_pnl = total_pnl / present_count`, so the
+    /// result equals [`PriceStats::compute`] over the combined values, `None` values included.
     pub fn merge(values: impl IntoIterator<Item = Self>) -> Self {
-        let (mut n, mut wins, mut total) = (0, 0, 0.0);
+        let (mut n, mut present, mut wins, mut total) = (0, 0, 0, 0.0);
         for v in values {
             n += v.closed_count;
+            present += v.present_count;
             wins += v.wins;
             total += v.total_pnl;
         }
@@ -161,8 +165,13 @@ impl PriceStats {
         Self {
             closed_count: n,
             wins,
+            present_count: present,
             win_rate: wins as f64 / n as f64,
-            avg_pnl: total / n as f64,
+            avg_pnl: if present > 0 {
+                total / present as f64
+            } else {
+                0.0
+            },
             total_pnl: total,
         }
     }

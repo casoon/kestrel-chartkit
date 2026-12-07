@@ -105,7 +105,19 @@ pub const VORTEX_DEFINITION: super::definition::IndicatorDefinition =
         checks: &[],
         facts: super::definition::IndicatorFacts::ratio()
             .non_negative()
-            .range_dependent(),
+            .range_dependent()
+            .extras(&[
+                super::definition::OutputField::always(
+                    "vi_plus",
+                    super::unit::IndicatorUnit::Ratio,
+                    "+VI, equal to the primary value",
+                ),
+                super::definition::OutputField::always(
+                    "vi_minus",
+                    super::unit::IndicatorUnit::Ratio,
+                    "-VI",
+                ),
+            ]),
         verification: super::definition::Verification::Verified,
         build: |p| Ok(Box::new(VortexEngine::new(p.count("period")))),
     };

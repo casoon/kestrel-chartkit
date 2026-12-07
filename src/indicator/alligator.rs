@@ -115,7 +115,25 @@ pub const ALLIGATOR_DEFINITION: super::definition::IndicatorDefinition =
         description: "Williams Alligator (Jaw, Teeth, Lips)",
         params: &[],
         checks: &[],
-        facts: super::definition::IndicatorFacts::price().native_hl2(),
+        facts: super::definition::IndicatorFacts::price()
+            .native_hl2()
+            .extras(&[
+                super::definition::OutputField::always(
+                    "lips",
+                    super::unit::IndicatorUnit::Price,
+                    "lips line, equal to the primary value",
+                ),
+                super::definition::OutputField::always(
+                    "jaw",
+                    super::unit::IndicatorUnit::Price,
+                    "jaw line",
+                ),
+                super::definition::OutputField::always(
+                    "teeth",
+                    super::unit::IndicatorUnit::Price,
+                    "teeth line",
+                ),
+            ]),
         verification: super::definition::Verification::Verified,
         build: |_| Ok(Box::new(AlligatorEngine::new())),
     };

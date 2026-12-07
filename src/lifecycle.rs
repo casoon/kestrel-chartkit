@@ -49,6 +49,7 @@ pub enum BarLifecycle {
 /// An error produced by [`LifecycleRunner::on_event`] when an event cannot be applied without
 /// losing or misrepresenting state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum LifecycleError {
     /// A [`BarLifecycle::Correction`] targeted a timestamp other than the last confirmed bar's.
     /// `LifecycleRunner` only supports single-level undo: it can replace the most recently

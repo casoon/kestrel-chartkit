@@ -125,6 +125,7 @@ impl Default for ContractSpec {
 
 /// Errors when validating a [`ContractSpec`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ContractSpecError {
     NonPositiveMultiplier,
     NonFiniteMultiplier,
@@ -256,6 +257,7 @@ impl FxRate {
 
 /// Errors during foreign exchange currency conversion.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum FxConversionError {
     InvalidRate(f64),
     MissingPair { from: Currency, to: Currency },
@@ -284,6 +286,7 @@ impl std::error::Error for FxConversionError {}
 
 /// Errors during contract valuation and sizing calculations.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum ValuationError {
     InvalidContract(ContractSpecError),
     FxUnavailable(FxConversionError),

@@ -87,6 +87,7 @@ pub enum StructureMethod {
 /// Which rule in [`check_applicability`] produced a given [`ApplicabilityNote`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[non_exhaustive]
 pub enum ApplicabilityReason {
     /// `needs_real_volume` against [`VolumeKind::Tick`]: the field holds update frequency, not
     /// turnover.

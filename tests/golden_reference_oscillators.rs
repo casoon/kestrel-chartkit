@@ -1547,3 +1547,94 @@ fn test_golden_bop_chaikin_and_rvi_on_shaped_bars() {
         );
     }
 }
+
+// --- Plan 53 (N16): explizite Preisquellen von CCI und WaveTrend -----------------------------
+
+fn source_bars() -> Vec<Bar> {
+    (1..=16)
+        .map(|i| {
+            let field = |name: &str| expected(&format!("srcbar{i}_{name}"));
+            Bar::new(
+                i as i64 * 60,
+                field("open"),
+                field("high"),
+                field("low"),
+                field("close"),
+                1000.0,
+            )
+        })
+        .collect()
+}
+
+/// Letzte Ausgabe von `name` über `source_bars` mit den Zahlenparametern `numbers` und, wenn
+/// gegeben, der ausdrücklichen Quelle.
+fn run_with_source(
+    name: &str,
+    numbers: &[(&str, f64)],
+    source: Option<kestrel_chartkit::model::Source>,
+) -> kestrel_chartkit::indicator::IndicatorOutput {
+    let mut params = TypedParams::new();
+    for (key, value) in numbers {
+        params.insert(key.to_string(), ParamValue::Float(*value));
+    }
+    if let Some(source) = source {
+        params.insert("source".to_string(), ParamValue::Source(source));
+    }
+    let mut ind = build_typed(name, &params).unwrap();
+    let mut last = None;
+    for bar in source_bars() {
+        if let Some(out) = ind.on_bar(&bar) {
+            last = Some(out);
+        }
+    }
+    last.unwrap_or_else(|| panic!("{name} produced no output"))
+}
+
+/// Die Quellen, die der Generator unabhängig als Preisreihe ableitet; `None` ist die native
+/// Lesart (beide Indikatoren rechnen auf HLC3).
+fn source_cases() -> [(&'static str, Option<kestrel_chartkit::model::Source>); 4] {
+    use kestrel_chartkit::model::Source;
+    [
+        ("close", Some(Source::Close)),
+        ("open", Some(Source::Open)),
+        ("hlc3", Some(Source::Hlc3)),
+        ("hlc3", None),
+    ]
+}
+
+#[test]
+fn test_golden_cci_explicit_price_sources() {
+    let tol = expected("osc_tolerance");
+    for (reading, source) in source_cases() {
+        let out = run_with_source("cci", &[("cci_len", 5.0), ("avg_len", 3.0)], source);
+        common::assert_close(
+            out.value,
+            expected(&format!("src_cci5_{reading}_last")),
+            tol,
+            &format!("CCI(5), source {source:?} ({reading})"),
+        );
+    }
+}
+
+#[test]
+fn test_golden_wavetrend_explicit_price_sources_and_alias() {
+    let tol = expected("osc_tolerance");
+    for name in ["wavetrend", "wt"] {
+        for (reading, source) in source_cases() {
+            let out = run_with_source(name, &[("n1", 3.0), ("n2", 5.0)], source);
+            let label = format!("{name}(3, 5), source {source:?} ({reading})");
+            common::assert_close(
+                out.value,
+                expected(&format!("src_wt3_5_{reading}_wt1")),
+                tol,
+                &format!("{label} wt1"),
+            );
+            common::assert_close(
+                out.extra["wt2"],
+                expected(&format!("src_wt3_5_{reading}_wt2")),
+                tol,
+                &format!("{label} wt2"),
+            );
+        }
+    }
+}

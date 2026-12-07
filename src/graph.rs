@@ -135,6 +135,7 @@ impl GraphIndicator for ComposedNode {
 
 /// Error building or running a [`CompositionGraph`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum GraphError {
     DuplicateNode(String),
     MissingDependency { node: String, dependency: String },

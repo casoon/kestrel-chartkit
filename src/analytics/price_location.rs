@@ -32,36 +32,6 @@ pub fn true_range(high: f64, low: f64, prev_close: Option<f64>) -> f64 {
     true_range_hl(high, low, prev_close)
 }
 
-/// Wilder ATR, pushed bar by bar (see the module table).
-#[deprecated(
-    note = "use the catalog indicator `atr` (percent of close; `extra[\"raw\"]` is this price distance)"
-)]
-#[derive(Debug, Clone)]
-pub struct WilderAtr(AtrKernel);
-
-#[allow(deprecated)]
-impl WilderAtr {
-    pub fn new(len: usize) -> Self {
-        Self(AtrKernel::new(TrueRangeSmoothing::Rma, len.max(1)))
-    }
-
-    /// The ATR after this bar, `None` before the `len`-th bar.
-    pub fn push(&mut self, high: f64, low: f64, close: f64) -> Option<f64> {
-        self.0.push_hlc(high, low, close)
-    }
-}
-
-/// Wilder ATR for every bar of `bars` (`None` before the `len`-th bar).
-#[deprecated(
-    note = "use the catalog indicator `atr` (percent of close; `extra[\"raw\"]` is this price distance)"
-)]
-pub fn wilder_atr_series(bars: &[Bar], len: usize) -> Vec<Option<f64>> {
-    let mut atr = AtrKernel::new(TrueRangeSmoothing::Rma, len.max(1));
-    bars.iter()
-        .map(|b| atr.push_hlc(b.high, b.low, b.close))
-        .collect()
-}
-
 /// Window lengths of [`PriceLocationEngine`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PriceLocationConfig {

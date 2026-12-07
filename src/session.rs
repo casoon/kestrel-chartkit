@@ -35,6 +35,7 @@ impl Default for SessionConfig {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SessionConfigError {
     InvalidStart,
     InvalidEnd,

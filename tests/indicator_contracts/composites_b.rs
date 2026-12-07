@@ -354,11 +354,7 @@ fn expected(case: &ContractCase, bar: usize, field: &str) -> Option<f64> {
 }
 
 fn expected_alerts(case: &ContractCase, bar: usize) -> Vec<&str> {
-    case.expected[bar]
-        .alerts
-        .keys()
-        .map(String::as_str)
-        .collect()
+    case.expected[bar].alert_kinds()
 }
 
 /// Von Hand hergeleitet (ATR genau 2, Toleranz 0,10 · 2 = 0,2): Die Pivot-Hochs 100,00 und 100,20

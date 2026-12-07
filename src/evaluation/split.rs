@@ -34,6 +34,7 @@ pub struct PurgedSplitConfig {
 
 /// Error during split configuration or purging.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SplitError {
     InvalidRange(&'static str),
     EmbargoViolation {

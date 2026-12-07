@@ -1961,13 +1961,6 @@ pub fn elliott_rule_catalog() -> &'static RuleCatalog {
     &CATALOG
 }
 
-/// Former name of [`elliott_rule_catalog`]; the name clashed with
-/// [`crate::applicability::rule_catalog`], which lists other rules.
-#[deprecated(since = "0.43.0", note = "renamed to `elliott_rule_catalog`")]
-pub fn rule_catalog() -> &'static RuleCatalog {
-    elliott_rule_catalog()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
