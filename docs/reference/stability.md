@@ -35,8 +35,8 @@ outside user yet and stay free to change until one appears.
 ## Breaking changes
 
 - Before 1.0 a breaking change raises the minor version and carries `!` in the commit subject.
-- CI compares the public surface with the previous state (`cargo-semver-checks`) and reports a
-  breaking change that has no version bump behind it.
+- CI compares the public surface with the latest crates.io release (`cargo-semver-checks`) and fails
+  on a breaking change that has no version bump behind it.
 - The minimum supported Rust version is `rust-version` in `Cargo.toml`; CI builds with exactly
   that toolchain.
 

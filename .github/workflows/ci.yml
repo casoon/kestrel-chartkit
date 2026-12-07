@@ -68,9 +68,6 @@ jobs:
     name: Public API Compatibility
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Informational until the first crates.io release: a breaking change is expected to be
-    # reported here and then released with a minor bump (pre-1.0).
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,10 +76,10 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Compare against the latest tag
+      # Baseline: the latest release on crates.io. A breaking change fails here unless the
+      # version in Cargo.toml is bumped (pre-1.0: minor).
+      - name: Compare against the latest release
         uses: obi1kenobi/cargo-semver-checks-action@v2
-        with:
-          baseline-rev: ${{ github.event.pull_request.base.sha || 'v0.53.0' }}
 
   benchmark:
     name: Benchmark Suite

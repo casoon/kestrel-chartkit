@@ -9,6 +9,10 @@ This file starts after 0.34.0; earlier releases are recorded by their git tags.
 
 ## [Unreleased]
 
+### Changed
+
+- **Contributors:** the `cargo-semver-checks` job fails on a breaking change without a version bump; it compares against the latest crates.io release.
+
 ## [0.54.0] - 2026-12-07
 
 ### Breaking
