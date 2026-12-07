@@ -1,24 +1,24 @@
 ---
 title: Installation
-description: Add kestrel-chartkit from a release tag and choose its Cargo features.
+description: Add kestrel-chartkit from crates.io and choose its Cargo features.
 order: 1
 ---
 
 ```sh
-cargo add kestrel-chartkit --git https://github.com/casoon/kestrel-chartkit --tag v0.53.0
+cargo add kestrel-chartkit
 ```
 
 Or in `Cargo.toml`:
 
 ```toml
 [dependencies]
-kestrel-chartkit = { git = "https://github.com/casoon/kestrel-chartkit.git", tag = "v0.53.0" }
+kestrel-chartkit = "0.54"
 ```
 
 <Callout type="note">
-  crates.io and docs.rs still carry 0.11.3, thirteen minor versions behind the repository. Pin a
-  release tag from the repository instead. The crate is pre-1.0, and a breaking change raises the
-  minor version; move to a new tag deliberately.
+  The crate is pre-1.0, and a breaking change raises the minor version: pin it (`"0.54"`) and move
+  to a new one deliberately. A git tag (`git = "https://github.com/casoon/kestrel-chartkit.git",
+  tag = "v0.54.0"`) gives the same state.
 </Callout>
 
 ## Cargo features
@@ -32,7 +32,7 @@ Without default features the crate has no dependencies at all:
 
 ```toml
 [dependencies]
-kestrel-chartkit = { git = "https://github.com/casoon/kestrel-chartkit.git", tag = "v0.53.0", default-features = false }
+kestrel-chartkit = { version = "0.54", default-features = false }
 ```
 
 ## Requirements

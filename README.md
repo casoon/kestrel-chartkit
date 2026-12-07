@@ -8,7 +8,7 @@ such as [chartlet](https://casoon.github.io/chartlet/) (static) or
 
 **Website and documentation:** [casoon.github.io/kestrel-chartkit](https://casoon.github.io/kestrel-chartkit/)
 
-The crate is at **0.53**, pre-1.0. Root-level re-exports are the preferred consumer API;
+The crate is at **0.54**, pre-1.0. Root-level re-exports are the preferred consumer API;
 lower-level modules remain public for advanced composition but may change before 1.0 (see
 [Stability](https://casoon.github.io/kestrel-chartkit/docs/reference/stability/)). Breaking
 changes are marked with `!` in the commit subject and raise the minor version. The crate is under
@@ -89,14 +89,15 @@ coupon dates, business-day adjustment and sensitivities.
 
 ```toml
 [dependencies]
-kestrel-chartkit = { git = "https://github.com/casoon/kestrel-chartkit.git", tag = "v0.53.0" }
+kestrel-chartkit = "0.54"
 ```
 
-or `cargo add kestrel-chartkit --git https://github.com/casoon/kestrel-chartkit --tag v0.53.0`.
+or `cargo add kestrel-chartkit`.
 Requires Rust 1.87 or newer.
 
-> **Note on the registry.** crates.io and docs.rs still carry 0.11.3, many minor versions
-> behind this repository. Pin a release tag from the repository instead.
+> **Pre-1.0.** A breaking change raises the minor version; pin it (`"0.54"`) and move to a new
+> one deliberately. A git tag (`git = "https://github.com/casoon/kestrel-chartkit.git", tag =
+> "v0.54.0"`) gives the same state.
 
 ## Quickstart
 
@@ -143,7 +144,7 @@ The default `serde` feature derives `Serialize` and `Deserialize` for public DTO
 smaller dependency graph:
 
 ```toml
-kestrel-chartkit = { git = "https://github.com/casoon/kestrel-chartkit.git", tag = "v0.53.0", default-features = false }
+kestrel-chartkit = { version = "0.54", default-features = false }
 ```
 
 The optional `calendar` feature adds `src/calendar.rs` (`ExchangeCalendar`): IANA-timezone/DST-aware
@@ -152,7 +153,7 @@ crate carries no timezone-database dependency. It is about *trading hours*; the 
 a bond schedule needs are supplied as a `BusinessCalendar` instead:
 
 ```toml
-kestrel-chartkit = { git = "https://github.com/casoon/kestrel-chartkit.git", tag = "v0.53.0", features = ["calendar"] }
+kestrel-chartkit = { version = "0.54", features = ["calendar"] }
 ```
 
 ## Testing & Quality

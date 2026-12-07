@@ -9,6 +9,8 @@ This file starts after 0.34.0; earlier releases are recorded by their git tags.
 
 ## [Unreleased]
 
+## [0.54.0] - 2026-12-07
+
 ### Breaking
 
 - **Removed:** the five items deprecated since 0.43: `classify_trend_regime` (use `vote_regime`), `indicator::elliott::rule_catalog` (use `elliott_rule_catalog`), `pair_catalog` (use `catalog_of(IndicatorInput::Pair)`), `WilderAtr` and `wilder_atr_series` (use the catalog indicator `atr`; `extra["raw"]` is the price distance).
