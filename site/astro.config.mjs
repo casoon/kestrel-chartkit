@@ -9,6 +9,7 @@ export default defineConfig({
   integrations: [
     casoonPages({
       name: 'kestrel-chartkit',
+      casoon: { path: '/softwareentwicklung/', label: 'Softwareentwicklung' },
       description:
         'Rust technical analysis library, in development: streaming indicators, market regime classification, composite scoring and SVG charts.',
       tagline: 'Technical analysis library for Rust',
