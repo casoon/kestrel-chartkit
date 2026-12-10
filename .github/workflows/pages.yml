@@ -20,6 +20,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       # Every chart on the site is a chartlet specification computed by the crate itself;
       # the example writes them into site/.generated/ (not committed), so it runs before the
